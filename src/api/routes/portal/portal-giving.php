@@ -82,7 +82,7 @@ $app->group('/portal/giving', function (RouteCollectorProxy $group) use ($pledge
      *     @OA\Response(response=201, description="The new pledge card"),
      *     @OA\Response(response=400, description="A field is missing or out of range"),
      *     @OA\Response(response=403, description="A household pledge from someone who is not head of household"),
-     *     @OA\Response(response=409, description="The owner already has a pledge for this fund this year")
+     *     @OA\Response(response=409, description="The owner already has a pledge for this fund in that fiscal year")
      * )
      */
     $group->post('/pledges', function (Request $request, Response $response) use ($pledgeService, $pledgeError, $pledgeBody): Response {

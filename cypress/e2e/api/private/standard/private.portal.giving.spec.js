@@ -101,10 +101,10 @@ describe("Member Portal pledges API — /api/portal/giving/pledges", () => {
             ]);
             expect(card.lines[0].pledged % 50).to.eq(0);
             expect(card.pledged).to.eq(card.lines[0].pledged + card.lines[1].pledged);
+            send("POST", API, pledge({ owner: "household", funds: [line(fundB.id, 20)] }), 409)
+                .its("message")
+                .should("eq", `You already have a pledge for ${fundB.name} in the fiscal year ${card.fyLabel}. Edit that pledge instead.`);
         });
-        send("POST", API, pledge({ owner: "household", funds: [line(fundB.id, 20)] }), 409)
-            .its("message")
-            .should("eq", `You already have a pledge for ${fundB.name} this year. Edit that pledge instead.`);
         send("POST", API, pledge({ funds: [line(fundA.id, 5), line(fundA.id, 6)] }), 400).its("message").should("eq", "Choose each fund once.");
     });
 
