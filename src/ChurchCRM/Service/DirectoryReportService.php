@@ -415,7 +415,10 @@ class DirectoryReportService
             $lines = array_merge($lines, $this->personalLines($person), $this->customLines($person, 1));
         }
 
-        return ['sort' => (string) $family->getName(), 'name' => $name, 'lines' => $lines, 'photo' => $this->photo($family)];
+        // The photo may show someone who asked to be left out.
+        $photo = $this->listing->sharesFamilyItems((int) $family->getId()) ? $this->photo($family) : '';
+
+        return ['sort' => (string) $family->getName(), 'name' => $name, 'lines' => $lines, 'photo' => $photo];
     }
 
     /** "Last, First" for the first named person, "and First" for the second; the last name repeats only when it differs. */
@@ -475,7 +478,8 @@ class DirectoryReportService
     private function weddingLines(Family $family): array
     {
         $wedding = $family->getWeddingdate();
-        if (!$this->on('wedding') || !$wedding instanceof \DateTimeInterface || (int) $wedding->format('Y') <= 0) {
+        // The anniversary names a marriage whose partner may have asked to be left out.
+        if (!$this->on('wedding') || !$this->listing->sharesFamilyItems((int) $family->getId()) || !$wedding instanceof \DateTimeInterface || (int) $wedding->format('Y') <= 0) {
             return [];
         }
 

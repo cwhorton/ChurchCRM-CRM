@@ -256,10 +256,17 @@ final class PortalDirectoryService
         return self::settings()['fields']['photo'] && self::listedPeople(new DirectoryListingService(), personId: $personId) !== [];
     }
 
-    /** Whether the directory shows this family's photo: only a family entry carries one. */
+    /**
+     * Whether the directory shows this family's photo: only a family entry carries one, and only while
+     * nobody in the family asked to be left out, because the photo may show them.
+     */
     public static function showsFamilyPhoto(int $familyId): bool
     {
-        return self::settings()['fields']['photo'] && count(self::listedPeople(new DirectoryListingService(), familyId: $familyId)) > 1;
+        $listing = new DirectoryListingService();
+
+        return self::settings()['fields']['photo']
+            && count(self::listedPeople($listing, familyId: $familyId)) > 1
+            && $listing->sharesFamilyItems($familyId);
     }
 
     /**
@@ -338,6 +345,8 @@ final class PortalDirectoryService
             array_filter($people, static fn (Person $person): bool => self::roleRank($person) < 2)
         );
         $showsAddress = $fields['address'] && $listing->householdShows((int) $family->getId(), 'address');
+        // The photo may show, and the anniversary names, someone who asked to be left out.
+        $sharesItems = $listing->sharesFamilyItems((int) $family->getId());
         $homePhone = $fields['homePhone'] && $listing->householdShows((int) $family->getId(), 'phone') ? (string) $family->getHomePhone() : '';
 
         return [
@@ -347,12 +356,12 @@ final class PortalDirectoryService
                 ? (string) $family->getName()
                 : sprintf('%s, %s', $family->getName(), implode(' ' . gettext('and') . ' ', $partners)),
             'sortName' => (string) $family->getName(),
-            'photoUrl' => $fields['photo'] ? self::photoUrl($family) : '',
+            'photoUrl' => $fields['photo'] && $sharesItems ? self::photoUrl($family) : '',
             'initials' => mb_strtoupper(mb_substr((string) $family->getName(), 0, 1)),
             'address' => $showsAddress ? self::lines(Family::formatAddressBlock($family->getPrimaryAddressParts())) : [],
             'mailingAddress' => $showsAddress ? self::mailingAddress($family, $fields) : [],
             'homePhone' => $homePhone,
-            'anniversary' => self::anniversary($family, $settings['anniversary']),
+            'anniversary' => $sharesItems ? self::anniversary($family, $settings['anniversary']) : '',
             'members' => array_map(static fn (Person $person): array => self::member($person, $settings, $homePhone, $listing), $people),
         ];
     }

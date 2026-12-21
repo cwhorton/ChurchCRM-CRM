@@ -108,7 +108,8 @@ final class FamilyAdultRule implements BulkPortalRule
         );
     }
 
-    private static function isAdultBy(int $roleId, int $birthYear, int $month, int $day, ?DateTimeImmutable $today = null): bool
+    /** Whether a head of household or spouse with this birth date is an adult, from plain column values. */
+    public static function isAdultBy(int $roleId, int $birthYear, int $month, int $day, ?DateTimeImmutable $today = null): bool
     {
         if (!in_array($roleId, self::headAndSpouseRoleIds(), true)) {
             return false;

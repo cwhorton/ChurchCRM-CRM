@@ -6,6 +6,7 @@ use ChurchCRM\model\ChurchCRM\Note;
 use ChurchCRM\model\ChurchCRM\NoteQuery;
 use ChurchCRM\model\ChurchCRM\Person;
 use ChurchCRM\model\ChurchCRM\PersonQuery;
+use ChurchCRM\Portal\Permissions\Rules\FamilyAdultRule;
 use DateTime;
 use DateTimeInterface;
 use InvalidArgumentException;
@@ -15,6 +16,10 @@ use Propel\Runtime\ActiveQuery\Criteria;
  * Who the church directories list. Every directory, printed or in the Member Portal, passes the
  * people it would show through listed(), so a person's own directory choice holds in all of them
  * and no directory setting can override it.
+ *
+ * Children follow their adults: when every adult of a family asked to be left out, so are its
+ * children. A family's photo and anniversary show only while none of its living members asked to
+ * be left out (sharesFamilyItems()).
  *
  * A listed person may still hide their address, phones or emails (personShows()). The address and
  * home phone a household shares are hidden when any living member hides theirs (householdShows()).
@@ -37,7 +42,7 @@ final class DirectoryListingService
     /** @var array<int, array{optOut: bool, hide: array<string, bool>}> person id => that person's directory choice */
     private array $choices = [];
 
-    /** @var array<int, array{hide: array<string, bool>}> family id => what its living members hide together */
+    /** @var array<int, array{hide: array<string, bool>, anyOptOut: bool, adults: int, adultsOptedOut: int}> family id => what its living members chose together */
     private array $households = [];
 
     /**
@@ -54,7 +59,7 @@ final class DirectoryListingService
 
         return $this->withRecordPolicy(array_values(array_filter(
             $people,
-            fn (Person $person): bool => !$this->choices[(int) $person->getId()]['optOut']
+            fn (Person $person): bool => !$this->choices[(int) $person->getId()]['optOut'] && !$this->followsAdultsOut($person)
         )));
     }
 
@@ -72,6 +77,25 @@ final class DirectoryListingService
         $this->loadHouseholds([$familyId]);
 
         return !($this->households[$familyId]['hide'][$field] ?? false);
+    }
+
+    /** Whether the family photo and anniversary may show: only while no living member asked to be left out. */
+    public function sharesFamilyItems(int $familyId): bool
+    {
+        $this->loadHouseholds([$familyId]);
+
+        return !($this->households[$familyId]['anyOptOut'] ?? false);
+    }
+
+    /** A child, or anyone else not an adult, of a family whose adults all asked to be left out. */
+    private function followsAdultsOut(Person $person): bool
+    {
+        $household = $this->households[(int) $person->getFamId()] ?? null;
+        if ($household === null || $household['adults'] === 0 || $household['adultsOptedOut'] < $household['adults']) {
+            return false;
+        }
+
+        return !FamilyAdultRule::isAdultBy((int) $person->getFmrId(), (int) $person->getBirthYear(), (int) $person->getBirthMonth(), (int) $person->getBirthDay());
     }
 
     /**
@@ -247,17 +271,23 @@ final class DirectoryListingService
         $missing = array_values(array_diff(array_unique(array_filter($familyIds)), array_keys($this->households)));
         foreach (array_chunk($missing, 1000) as $chunk) {
             foreach ($chunk as $familyId) {
-                $this->households[$familyId] = ['hide' => ['address' => false, 'phone' => false]];
+                $this->households[$familyId] = ['hide' => ['address' => false, 'phone' => false], 'anyOptOut' => false, 'adults' => 0, 'adultsOptedOut' => 0];
             }
             $rows = PersonQuery::create()
                 ->filterByFamId($chunk, Criteria::IN)
                 ->filterByDateDeceased(null, Criteria::ISNULL)
-                ->select(['FamId', 'DirectoryHideAddress', 'DirectoryHidePhone'])
+                ->select(['FamId', 'FmrId', 'BirthYear', 'BirthMonth', 'BirthDay', 'DirectoryOptOut', 'DirectoryHideAddress', 'DirectoryHidePhone'])
                 ->find();
             foreach ($rows as $row) {
                 $household = &$this->households[(int) $row['FamId']];
+                $optOut = (bool) $row['DirectoryOptOut'];
                 $household['hide']['address'] = $household['hide']['address'] || (bool) $row['DirectoryHideAddress'];
                 $household['hide']['phone'] = $household['hide']['phone'] || (bool) $row['DirectoryHidePhone'];
+                $household['anyOptOut'] = $household['anyOptOut'] || $optOut;
+                if (FamilyAdultRule::isAdultBy((int) $row['FmrId'], (int) $row['BirthYear'], (int) $row['BirthMonth'], (int) $row['BirthDay'])) {
+                    $household['adults']++;
+                    $household['adultsOptedOut'] += $optOut ? 1 : 0;
+                }
                 unset($household);
             }
         }
