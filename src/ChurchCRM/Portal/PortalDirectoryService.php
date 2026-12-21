@@ -361,7 +361,7 @@ final class PortalDirectoryService
             'address' => $showsAddress ? self::lines(Family::formatAddressBlock($family->getPrimaryAddressParts())) : [],
             'mailingAddress' => $showsAddress ? self::mailingAddress($family, $fields) : [],
             'homePhone' => $homePhone,
-            'anniversary' => $sharesItems ? self::anniversary($family, $settings['anniversary']) : '',
+            'anniversary' => $sharesItems && $listing->householdShows((int) $family->getId(), 'wedding') ? self::anniversary($family, $settings['anniversary']) : '',
             'members' => array_map(static fn (Person $person): array => self::member($person, $settings, $homePhone, $listing), $people),
         ];
     }
@@ -387,7 +387,7 @@ final class PortalDirectoryService
             'name' => $person->getFullName(),
             'initials' => self::initials($person),
             'photoUrl' => $fields['photo'] ? self::photoUrl($person) : '',
-            'birthday' => self::birthday($person, $settings['birthday']),
+            'birthday' => $listing->personShows($person, 'birthday') ? self::birthday($person, $settings['birthday']) : '',
             'homePhone' => $personalPhone === $entryHomePhone ? '' : $personalPhone,
             'workPhone' => $fields['workPhone'] && $phones ? trim((string) $person->getWorkPhone()) : '',
             'cellPhone' => $fields['cellPhone'] && $phones ? trim((string) $person->getCellPhone()) : '',

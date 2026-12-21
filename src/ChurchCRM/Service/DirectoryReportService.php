@@ -300,7 +300,7 @@ class DirectoryReportService
 
     private function birthday(Person $person): string
     {
-        return $this->on('birthday') && $person->getFormattedBirthDate() ? (string) $person->getFormattedBirthDate() : '';
+        return $this->on('birthday') && $this->listing->personShows($person, 'birthday') && $person->getFormattedBirthDate() ? (string) $person->getFormattedBirthDate() : '';
     }
 
     /**
@@ -478,8 +478,14 @@ class DirectoryReportService
     private function weddingLines(Family $family): array
     {
         $wedding = $family->getWeddingdate();
-        // The anniversary names a marriage whose partner may have asked to be left out.
-        if (!$this->on('wedding') || !$this->listing->sharesFamilyItems((int) $family->getId()) || !$wedding instanceof \DateTimeInterface || (int) $wedding->format('Y') <= 0) {
+        // The anniversary names a marriage whose partner may have asked to be left out, or hides it.
+        if (
+            !$this->on('wedding')
+            || !$this->listing->sharesFamilyItems((int) $family->getId())
+            || !$this->listing->householdShows((int) $family->getId(), 'wedding')
+            || !$wedding instanceof \DateTimeInterface
+            || (int) $wedding->format('Y') <= 0
+        ) {
             return [];
         }
 

@@ -268,26 +268,30 @@ describe("A member's own directory listing API", () => {
     });
 
     it("saves the member's choice and reports it on their profile", () => {
-        savedChoice().should("deep.eq", { listed: true, hide: { address: false, phone: false, email: false }, summary: "Listed" });
+        const everythingShown = { address: true, phone: true, email: true, birthday: true, wedding: true };
+        savedChoice().then((directory) => {
+            expect(Cypress._.omit(directory, "weddingApplies")).to.deep.eq({ listed: true, show: everythingShown, summary: "Listed" });
+            expect(directory.weddingApplies).to.be.a("boolean");
+        });
         choose({ listed: false }).then(({ status, body }) => {
             expect(status).to.eq(200);
-            expect(body).to.deep.eq({
-                success: true,
-                directory: { listed: false, hide: { address: false, phone: false, email: false }, summary: "Not listed" },
-                changed: true,
-            });
+            expect(body.success).to.eq(true);
+            expect(body.changed).to.eq(true);
+            expect(Cypress._.omit(body.directory, "weddingApplies")).to.deep.eq({ listed: false, show: everythingShown, summary: "Not listed" });
         });
         savedChoice().its("listed").should("eq", false);
         choose({ listed: false }).its("body.changed").should("eq", false);
         choose({ listed: true }).its("body.directory.listed").should("eq", true);
-        choose({ listed: true, hide: { email: true } }).its("body.directory.summary").should("eq", "Listed; hides email");
-        choose({ listed: true, hide: { email: false } }).its("body.directory.summary").should("eq", "Listed");
+        choose({ listed: true, show: { email: false } }).its("body.directory.summary").should("eq", "Listed; hides email");
+        choose({ listed: true, show: { email: true, birthday: false } }).its("body.directory.summary").should("eq", "Listed; hides birthday");
+        choose({ listed: true, show: { birthday: true } }).its("body.directory.summary").should("eq", "Listed");
     });
 
     [
         ["no listed value", {}],
         ["listed that is not true or false", { listed: "no" }],
         ["a setting for someone else", { listed: false, personId: MEMBER }],
+        ["a show value that is not true or false", { listed: false, show: { birthday: 0 } }],
     ].forEach(([what, body]) => {
         it(`refuses ${what} and saves nothing`, () => {
             choose(body).its("status").should("eq", 400);

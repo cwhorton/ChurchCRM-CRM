@@ -8,14 +8,14 @@ const FAMILY = `Quillon${suffix}`;
 const AVERY = `Avery${suffix}`;
 const BLAIR = `Blair${suffix}`;
 
-describe("Group leader prints the group directory without the people who opted out", () => {
+describe("Group leader prints the group directory without the people who opted out or the birthdays they hide", () => {
     const familyIds = [];
     const ids = {};
     let groupId;
 
     before(() => {
         createHousehold({ name: FAMILY }, [
-            { firstName: AVERY, lastName: FAMILY, roleId: HEAD, email: `avery${suffix}@example.com` },
+            { firstName: AVERY, lastName: FAMILY, roleId: HEAD, birthDate: "1975-03-14", email: `avery${suffix}@example.com` },
             { firstName: BLAIR, lastName: FAMILY, roleId: SPOUSE, email: `blair${suffix}@example.com` },
         ]).then((household) => {
             familyIds.push(household.familyId);
@@ -33,25 +33,39 @@ describe("Group leader prints the group directory without the people who opted o
         cy.cleanupFamilies(familyIds);
     });
 
-    it("prints only the members who stay listed", () => {
-        cy.setupAdminSession();
-        cy.request({
-            method: "POST",
-            url: "/groups/reports/group-directory",
-            form: true,
-            encoding: "binary",
-            body: { GroupID: groupId, GroupRole: "", EmailEnable: "1" },
-        })
+    const printGroupDirectory = () =>
+        cy
+            .request({
+                method: "POST",
+                url: "/groups/reports/group-directory",
+                form: true,
+                encoding: "binary",
+                body: { GroupID: groupId, GroupRole: "", EmailEnable: "1", BirthdayEnable: "1" },
+            })
             .then((response) => {
                 expect(response.headers["content-type"]).to.include("application/pdf");
                 return pdfText(response.body);
             })
-            .then((lines) => {
-                const text = lines.join("\n");
-                expect(text).to.contain(AVERY);
-                expect(text).to.contain(`avery${suffix}@example.com`);
-                expect(text).to.not.contain(BLAIR);
-                expect(text).to.not.contain(`blair${suffix}@example.com`);
-            });
+            .then((lines) => lines.join("\n"));
+
+    it("prints only the members who stay listed", () => {
+        cy.setupAdminSession();
+        printGroupDirectory().then((text) => {
+            expect(text).to.contain(AVERY);
+            expect(text).to.contain(`avery${suffix}@example.com`);
+            expect(text).to.not.contain(BLAIR);
+            expect(text).to.not.contain(`blair${suffix}@example.com`);
+        });
+    });
+
+    it("leaves out the birthday of a member who hides it", () => {
+        cy.setupAdminSession();
+        printGroupDirectory().should("contain", "03/14/1975");
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { birthday: false } });
+        printGroupDirectory().then((text) => {
+            expect(text).to.contain(AVERY);
+            expect(text).to.contain(`avery${suffix}@example.com`);
+            expect(text).to.not.contain("03/14/1975");
+        });
     });
 });

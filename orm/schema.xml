@@ -75,6 +75,8 @@
         <column name="per_DirectoryHideAddress" phpName="DirectoryHideAddress" lazyLoad="true" type="BOOLEAN" size="1" sqlType="tinyint(1) unsigned" required="true" defaultValue="0" description="True when the directories hide the person's address and the household address"/>
         <column name="per_DirectoryHidePhone" phpName="DirectoryHidePhone" lazyLoad="true" type="BOOLEAN" size="1" sqlType="tinyint(1) unsigned" required="true" defaultValue="0" description="True when the directories hide the person's phones and the household home phone"/>
         <column name="per_DirectoryHideEmail" phpName="DirectoryHideEmail" lazyLoad="true" type="BOOLEAN" size="1" sqlType="tinyint(1) unsigned" required="true" defaultValue="0" description="True when the directories hide the person's email addresses"/>
+        <column name="per_DirectoryHideBirthday" phpName="DirectoryHideBirthday" lazyLoad="true" type="BOOLEAN" size="1" sqlType="tinyint(1) unsigned" required="true" defaultValue="0" description="True when the directories hide the person's birthday"/>
+        <column name="per_DirectoryHideWedding" phpName="DirectoryHideWedding" lazyLoad="true" type="BOOLEAN" size="1" sqlType="tinyint(1) unsigned" required="true" defaultValue="0" description="True when a head of household or spouse hides the family's wedding date in the directories"/>
         <index name="person_per_import_batch_idx">
             <index-column name="import_batch_id"/>
         </index>

@@ -163,8 +163,9 @@ $app->group('/portal', function (RouteCollectorProxy $group) use (
      *                 @OA\Property(property="language", type="string", example="fr_FR", description="The language the member chose for the portal and its emails; empty for the church's language"),
      *                 @OA\Property(property="directory", type="object", description="Whether the member is listed in the church directories",
      *                     @OA\Property(property="listed", type="boolean"),
-     *                     @OA\Property(property="hide", type="object"),
-     *                     @OA\Property(property="summary", type="string", example="Listed")
+     *                     @OA\Property(property="show", type="object"),
+     *                     @OA\Property(property="summary", type="string", example="Listed"),
+     *                     @OA\Property(property="weddingApplies", type="boolean")
      *                 )
      *             )
      *         )
@@ -242,10 +243,12 @@ $app->group('/portal', function (RouteCollectorProxy $group) use (
      *     @OA\RequestBody(required=true,
      *         @OA\JsonContent(required={"listed"},
      *             @OA\Property(property="listed", type="boolean", example=false),
-     *             @OA\Property(property="hide", type="object", description="Details to leave out while listed; one left out keeps its setting",
+     *             @OA\Property(property="show", type="object", description="Details shown while listed (true) or hidden (false); one left out keeps its setting. Only a head of household or spouse may hide the family's wedding date.",
      *                 @OA\Property(property="address", type="boolean"),
      *                 @OA\Property(property="phone", type="boolean"),
-     *                 @OA\Property(property="email", type="boolean")
+     *                 @OA\Property(property="email", type="boolean"),
+     *                 @OA\Property(property="birthday", type="boolean"),
+     *                 @OA\Property(property="wedding", type="boolean")
      *             )
      *         )
      *     ),
@@ -254,8 +257,9 @@ $app->group('/portal', function (RouteCollectorProxy $group) use (
      *             @OA\Property(property="success", type="boolean", example=true),
      *             @OA\Property(property="directory", type="object",
      *                 @OA\Property(property="listed", type="boolean"),
-     *                 @OA\Property(property="hide", type="object"),
-     *                 @OA\Property(property="summary", type="string", example="Listed; hides address, phone")
+     *                 @OA\Property(property="show", type="object"),
+     *                 @OA\Property(property="summary", type="string", example="Listed; hides address, phone"),
+     *                 @OA\Property(property="weddingApplies", type="boolean")
      *             ),
      *             @OA\Property(property="changed", type="boolean", description="False when the choice was already saved")
      *         )

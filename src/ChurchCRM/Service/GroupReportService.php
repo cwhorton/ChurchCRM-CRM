@@ -117,7 +117,7 @@ class GroupReportService
                     $lines[] = ['label' => $label, 'value' => (string) $value];
                 }
             }
-            if (in_array('Birthday', $fields, true) && $person->getFormattedBirthDate()) {
+            if (in_array('Birthday', $fields, true) && $listing->personShows($person, 'birthday') && $person->getFormattedBirthDate()) {
                 $lines[] = ['label' => gettext('Birthday'), 'value' => (string) $person->getFormattedBirthDate()];
             }
             if (in_array('Gender', $fields, true) && in_array((int) $person->getGender(), [1, 2], true)) {

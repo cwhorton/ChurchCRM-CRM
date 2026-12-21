@@ -560,9 +560,7 @@ class PortalSelfService
      */
     public static function getDirectoryListing(Person $actor): array
     {
-        $choice = DirectoryListingService::choiceOf($actor);
-
-        return $choice + ['summary' => DirectoryListingService::describe($choice)];
+        return DirectoryListingService::present($actor);
     }
 
     // -- Internals -----------------------------------------------------------

@@ -612,6 +612,8 @@ CREATE TABLE `person_per` (
   `per_DirectoryHideAddress` tinyint(1) unsigned NOT NULL default '0',
   `per_DirectoryHidePhone` tinyint(1) unsigned NOT NULL default '0',
   `per_DirectoryHideEmail` tinyint(1) unsigned NOT NULL default '0',
+  `per_DirectoryHideBirthday` tinyint(1) unsigned NOT NULL default '0',
+  `per_DirectoryHideWedding` tinyint(1) unsigned NOT NULL default '0',
   PRIMARY KEY  (`per_ID`),
   UNIQUE KEY `per_guid_uidx` (`per_Guid`),
   INDEX `idx_per_fam_ID` (`per_fam_ID`),

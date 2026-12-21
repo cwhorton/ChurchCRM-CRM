@@ -358,10 +358,12 @@ $app->group('/person/{personId:[0-9]+}', function (RouteCollectorProxy $group): 
      *     @OA\Parameter(name="personId", in="path", required=true, @OA\Schema(type="integer", example=42)),
      *     @OA\RequestBody(required=true, @OA\JsonContent(required={"listed"},
      *         @OA\Property(property="listed", type="boolean", description="False leaves the person out of every directory"),
-     *         @OA\Property(property="hide", type="object", description="Details to leave out while listed; one left out keeps its setting",
+     *         @OA\Property(property="show", type="object", description="Details shown while listed (true) or hidden (false); one left out keeps its setting. Only a head of household or spouse may hide the family's wedding date.",
      *             @OA\Property(property="address", type="boolean"),
      *             @OA\Property(property="phone", type="boolean"),
-     *             @OA\Property(property="email", type="boolean")
+     *             @OA\Property(property="email", type="boolean"),
+     *             @OA\Property(property="birthday", type="boolean"),
+     *             @OA\Property(property="wedding", type="boolean")
      *         )
      *     )),
      *     @OA\Response(response=200, description="The saved choice",
@@ -369,22 +371,24 @@ $app->group('/person/{personId:[0-9]+}', function (RouteCollectorProxy $group): 
      *             @OA\Property(property="success", type="boolean", example=true),
      *             @OA\Property(property="directory", type="object",
      *                 @OA\Property(property="listed", type="boolean"),
-     *                 @OA\Property(property="hide", type="object"),
-     *                 @OA\Property(property="summary", type="string", example="Listed; hides address, phone")
+     *                 @OA\Property(property="show", type="object"),
+     *                 @OA\Property(property="summary", type="string", example="Listed; hides address, phone"),
+     *                 @OA\Property(property="weddingApplies", type="boolean", description="Whether the person is a head of household or spouse, who decides about the family's wedding date")
      *             ),
      *             @OA\Property(property="changed", type="boolean")
      *         )
      *     ),
-     *     @OA\Response(response=400, description="An unknown setting, or a value that is not true or false"),
+     *     @OA\Response(response=400, description="An unknown setting, a value that is not true or false, or the wedding date hidden for someone who is not a head of household or spouse"),
      *     @OA\Response(response=403, description="EditRecords role required, or an invalid CSRF token"),
      *     @OA\Response(response=404, description="Person not found")
      * )
      */
     $group->post('/directory', function (Request $request, Response $response): Response {
         $input = $request->getParsedBody();
+        $person = $request->getAttribute('person');
         try {
             $result = DirectoryListingService::choose(
-                $request->getAttribute('person'),
+                $person,
                 is_array($input) ? $input : [],
                 (int) AuthenticationManager::getCurrentUser()->getId(),
                 gettext('Directory: %s')
@@ -395,7 +399,7 @@ $app->group('/person/{personId:[0-9]+}', function (RouteCollectorProxy $group): 
 
         return SlimUtils::renderJSON($response, [
             'success' => true,
-            'directory' => $result['choice'] + ['summary' => DirectoryListingService::describe($result['choice'])],
+            'directory' => DirectoryListingService::present($person, $result['choice']),
             'changed' => $result['changed'],
         ]);
     })->add(new CSRFMiddleware())->add(new EditRecordsRoleAuthMiddleware());

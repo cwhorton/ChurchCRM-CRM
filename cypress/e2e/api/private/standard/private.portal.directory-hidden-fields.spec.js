@@ -51,11 +51,13 @@ describe("Member Portal directory: details people hide", () => {
     const ids = {};
 
     before(() => {
-        asAdmin("POST", SETTINGS_URL, { listed: [1], viewers: [1], browse: true, fields: EVERY_FIELD }).its("status").should("eq", 200);
+        asAdmin("POST", SETTINGS_URL, { listed: [1], viewers: [1], browse: true, fields: EVERY_FIELD, birthday: "withYear", anniversary: "withYear" })
+            .its("status")
+            .should("eq", 200);
         asAdmin("POST", "/admin/api/system/config/bPortalShowDirectory", { value: "1" }).its("status").should("eq", 200);
 
-        createHousehold({ name: FAMILY, address1: "12 Larch Row", city: "Springfield", homePhone: HOME_PHONE }, [
-            { firstName: AVERY, lastName: FAMILY, roleId: HEAD, email: `avery${suffix}@example.com`, cellPhone: "(555) 010-4401" },
+        createHousehold({ name: FAMILY, address1: "12 Larch Row", city: "Springfield", homePhone: HOME_PHONE, weddingDate: "2001-06-16" }, [
+            { firstName: AVERY, lastName: FAMILY, roleId: HEAD, birthDate: "1975-03-14", email: `avery${suffix}@example.com`, cellPhone: "(555) 010-4401" },
             { firstName: BLAIR, lastName: FAMILY, roleId: SPOUSE, email: `blair${suffix}@example.com`, cellPhone: "(555) 010-4402" },
             { firstName: CASEY, lastName: FAMILY, roleId: CHILD, birthDate: "2012-05-06", cellPhone: "(555) 010-4403" },
         ]).then((household) => {
@@ -72,7 +74,7 @@ describe("Member Portal directory: details people hide", () => {
 
     after(() => {
         cy.cleanupFamilies(familyIds);
-        asAdmin("POST", SETTINGS_URL, { fields: { ...EVERY_FIELD, mailingAddress: false } });
+        asAdmin("POST", SETTINGS_URL, { fields: { ...EVERY_FIELD, mailingAddress: false }, birthday: "withoutYear", anniversary: "withoutYear" });
         asAdmin("POST", "/admin/api/system/config/bPortalShowDirectory", { value: "0" });
     });
 
@@ -81,11 +83,46 @@ describe("Member Portal directory: details people hide", () => {
             expect(entryOf(list, AVERY).address).to.include("12 Larch Row");
             expect(entryOf(list, AVERY).homePhone).to.eq(HOME_PHONE);
             expect(memberOf(list, DORIAN).email).to.eq(`dorian${suffix}@example.com`);
+            expect(entryOf(list, AVERY).anniversary).to.contain("2001");
+            expect(memberOf(list, AVERY).birthday).to.contain("1975");
+            expect(memberOf(list, CASEY).birthday).to.contain("2012");
         });
     });
 
+    it("hides the birthday of a person who hides it, and keeps the others'", () => {
+        setDirectoryChoice(ids[CASEY], { listed: true, show: { birthday: false } });
+        entries().then((list) => {
+            expect(memberOf(list, CASEY).birthday).to.eq("");
+            expect(memberOf(list, CASEY).cellPhone).to.eq("(555) 010-4403");
+            expect(memberOf(list, AVERY).birthday).to.contain("1975");
+            expect(entryOf(list, AVERY).anniversary).to.contain("2001");
+        });
+        setDirectoryChoice(ids[CASEY], { listed: true, show: { birthday: true } });
+    });
+
+    it("hides the family's wedding date when the spouse hides it, and keeps the birthdays", () => {
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { wedding: false } });
+        entries().then((list) => {
+            expect(entryOf(list, AVERY).anniversary).to.eq("");
+            expect(memberOf(list, AVERY).birthday).to.contain("1975");
+            expect(memberOf(list, BLAIR).name).to.contain(BLAIR);
+        });
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { wedding: true } });
+        entries().then((list) => {
+            expect(entryOf(list, AVERY).anniversary).to.contain("2001");
+        });
+    });
+
+    it("hides the family's wedding date when the head of household hides it", () => {
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { wedding: false } });
+        entries().then((list) => {
+            expect(entryOf(list, BLAIR).anniversary).to.eq("");
+        });
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { wedding: true } });
+    });
+
     it("hides a person's email addresses and keeps the rest of their entry", () => {
-        setDirectoryChoice(ids[DORIAN], { listed: true, hide: { email: true } });
+        setDirectoryChoice(ids[DORIAN], { listed: true, show: { email: false } });
         entries().then((list) => {
             const dorian = memberOf(list, DORIAN);
             expect(dorian.email).to.eq("");
@@ -93,11 +130,11 @@ describe("Member Portal directory: details people hide", () => {
             expect(dorian.cellPhone).to.eq("(555) 010-4404");
             expect(entryOf(list, DORIAN).address).to.include("3 Birch Lane");
         });
-        setDirectoryChoice(ids[DORIAN], { listed: true, hide: { email: false } });
+        setDirectoryChoice(ids[DORIAN], { listed: true, show: { email: true } });
     });
 
     it("hides a spouse's phones and the household home phone, and keeps the others' own phones", () => {
-        setDirectoryChoice(ids[BLAIR], { listed: true, hide: { phone: true } });
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { phone: false } });
         entries().then((list) => {
             expect(entryOf(list, AVERY).homePhone).to.eq("");
             expect(entryOf(list, AVERY).address).to.include("12 Larch Row");
@@ -106,11 +143,11 @@ describe("Member Portal directory: details people hide", () => {
             expect(memberOf(list, AVERY).cellPhone).to.eq("(555) 010-4401");
             expect(memberOf(list, CASEY).cellPhone).to.eq("(555) 010-4403");
         });
-        setDirectoryChoice(ids[BLAIR], { listed: true, hide: { phone: false } });
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { phone: true } });
     });
 
     it("keeps the household address out when an adult who left the directory hides it", () => {
-        setDirectoryChoice(ids[AVERY], { listed: false, hide: { address: true } });
+        setDirectoryChoice(ids[AVERY], { listed: false, show: { address: false } });
         entries().then((list) => {
             const entry = entryOf(list, BLAIR);
             expect(entry.members.map((member) => member.name).join(" ")).to.not.contain(AVERY);
@@ -118,7 +155,7 @@ describe("Member Portal directory: details people hide", () => {
             expect(entry.mailingAddress).to.deep.eq([]);
             expect(entry.homePhone).to.eq(HOME_PHONE);
         });
-        setDirectoryChoice(ids[AVERY], { listed: true, hide: { address: false } });
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { address: true } });
         entries().then((list) => {
             expect(entryOf(list, AVERY).address).to.include("12 Larch Row");
         });
