@@ -243,3 +243,49 @@ describe("Member Portal directory settings API", () => {
             .should("be.oneOf", [401, 403]);
     });
 });
+
+describe("A member's own directory listing API", () => {
+    const choose = (body) => {
+        cy.useMemberSession(REGULAR_ATTENDER);
+        return cy.request("/portal/profile/directory").then(({ body: page }) =>
+            cy.request({
+                method: "POST",
+                url: "/api/portal/me/directory",
+                body,
+                failOnStatusCode: false,
+                headers: { "content-type": "application/json", "X-CSRF-Token": page.match(/name="csrf_token"\s+value="([a-f0-9]+)"/i)[1] },
+            }),
+        );
+    };
+    const savedChoice = () => getAs(REGULAR_ATTENDER, "/api/portal/me").its("body.profile.directory");
+
+    after(() => {
+        choose({ listed: true });
+    });
+
+    it("refuses an API key", () => {
+        asAdmin("POST", "/api/portal/me/directory", { listed: false }).its("status").should("eq", 403);
+    });
+
+    it("saves the member's choice and reports it on their profile", () => {
+        savedChoice().should("deep.eq", { listed: true, summary: "Listed" });
+        choose({ listed: false }).then(({ status, body }) => {
+            expect(status).to.eq(200);
+            expect(body).to.deep.eq({ success: true, directory: { listed: false, summary: "Not listed" }, changed: true });
+        });
+        savedChoice().its("listed").should("eq", false);
+        choose({ listed: false }).its("body.changed").should("eq", false);
+        choose({ listed: true }).its("body.directory.listed").should("eq", true);
+    });
+
+    [
+        ["no listed value", {}],
+        ["listed that is not true or false", { listed: "no" }],
+        ["a setting for someone else", { listed: false, personId: MEMBER }],
+    ].forEach(([what, body]) => {
+        it(`refuses ${what} and saves nothing`, () => {
+            choose(body).its("status").should("eq", 400);
+            savedChoice().its("listed").should("eq", true);
+        });
+    });
+});

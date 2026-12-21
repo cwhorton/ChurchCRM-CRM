@@ -1,0 +1,69 @@
+/**
+ * Member Portal — Profile → Church directory (`profile/directory.html.twig`): saves whether the
+ * member is listed through `POST /api/portal/me/directory`.
+ */
+import { genericFailureMessage, getCsrfToken, postPortalJSON, showPortalToast, t } from "./portal-forms";
+
+interface DirectoryChoice {
+  listed: boolean;
+  summary: string;
+}
+
+function requestBody(form: HTMLFormElement): Record<string, unknown> {
+  const checked = (name: string): boolean => form.querySelector<HTMLInputElement>(`[name="${name}"]`)?.checked ?? false;
+  return { listed: checked("listed") };
+}
+
+function showSaved(directory: DirectoryChoice): void {
+  const summary = document.getElementById("portal-directory-summary");
+  const value = summary?.querySelector("strong");
+  if (!summary || !value) {
+    return;
+  }
+  value.textContent = directory.summary;
+  summary.dataset.listed = directory.listed ? "1" : "0";
+}
+
+async function save(form: HTMLFormElement): Promise<void> {
+  const result = await postPortalJSON<{ directory?: DirectoryChoice; changed?: boolean }>(
+    form.action,
+    requestBody(form),
+    getCsrfToken(form),
+  );
+  if (!result.ok || !result.data.directory) {
+    showPortalToast("danger", genericFailureMessage(result));
+    return;
+  }
+  showSaved(result.data.directory);
+  showPortalToast(
+    "success",
+    result.data.changed ? t("Your directory choice has been saved.") : t("Nothing had changed, so nothing was saved."),
+  );
+}
+
+function init(): void {
+  const form = document.getElementById("portal-directory-form") as HTMLFormElement | null;
+  if (!form) {
+    return;
+  }
+  const button = document.getElementById("portal-directory-save") as HTMLButtonElement | null;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (button) {
+      button.disabled = true;
+    }
+    save(form)
+      .catch(() => showPortalToast("danger", t("Nothing was saved. Please try again.")))
+      .finally(() => {
+        if (button) {
+          button.disabled = false;
+        }
+      });
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
