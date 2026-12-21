@@ -1,7 +1,7 @@
 /// <reference types="cypress" />
 
 import { inOwnCookieJar } from "../../../support/cookie-jar";
-import { createHousehold, HEAD, SPOUSE } from "../../../support/directory-listing";
+import { CHILD, createHousehold, HEAD, openDirectoryListing, SPOUSE } from "../../../support/directory-listing";
 
 // Mathew Campbell (2) is a seeded Member who may open the Member Portal directory.
 const VIEWER = 2;
@@ -9,6 +9,7 @@ const suffix = Cypress._.random(1e5, 1e6);
 const FAMILY = `Quillon${suffix}`;
 const AVERY = `Avery${suffix}`;
 const BLAIR = `Blair${suffix}`;
+const CASEY = `Casey${suffix}`;
 
 const portalDirectoryIds = () => {
     cy.useMemberSession(VIEWER);
@@ -34,6 +35,7 @@ describe("Secretary takes a person out of the directory on their behalf", () => 
         createHousehold({ name: FAMILY }, [
             { firstName: AVERY, lastName: FAMILY, roleId: HEAD },
             { firstName: BLAIR, lastName: FAMILY, roleId: SPOUSE },
+            { firstName: CASEY, lastName: FAMILY, roleId: CHILD, birthDate: "2012-05-06" },
         ]).then((household) => {
             familyIds.push(household.familyId);
             Object.assign(ids, household.ids);
@@ -45,14 +47,24 @@ describe("Secretary takes a person out of the directory on their behalf", () => 
         inOwnCookieJar(() => asAdmin("/admin/api/system/config/bPortalShowDirectory", { value: "0" }));
     });
 
+    it("opens Directory Listing from the Actions menu and shows the current setting in the dialog", () => {
+        cy.setupAdminSession();
+        cy.visit(`/people/view/${ids[BLAIR]}`);
+        cy.get("#person-directory-card").should("not.exist");
+        cy.get("#person-directory-status").should("not.be.visible");
+        openDirectoryListing();
+        cy.get("#person-directory-modal-title").should("have.text", "Directory Listing");
+        cy.get("#person-directory-status").should("be.visible").and("have.text", "Listed");
+        cy.get("#person-directory-modal legend").should("have.text", "Show in the directory");
+        ["address", "phone", "email", "birthday", "wedding"].forEach((field) => cy.get(`#person-directory-show-${field}`).should("be.checked"));
+        cy.get("#person-directory-wedding-hint").should("contain.text", "head of household or the spouse");
+    });
+
     it("unticks List in the directory, and the person leaves the Member Portal directory", () => {
         cy.setupAdminSession();
         cy.visit(`/people/view/${ids[BLAIR]}`);
-        cy.get("#person-directory-status").should("have.text", "Listed");
-
         cy.intercept("POST", `**/api/person/${ids[BLAIR]}/directory`).as("saveDirectory");
-        cy.get("#person-directory-edit").click();
-        cy.get("#person-directory-modal").should("be.visible");
+        openDirectoryListing();
         cy.get("#person-directory-listed").should("be.checked").uncheck();
         cy.get("#person-directory-save").click();
         cy.wait("@saveDirectory").its("response.statusCode").should("eq", 200);
@@ -73,7 +85,7 @@ describe("Secretary takes a person out of the directory on their behalf", () => 
         cy.setupAdminSession();
         cy.visit(`/people/view/${ids[BLAIR]}`);
         cy.intercept("POST", `**/api/person/${ids[BLAIR]}/directory`).as("saveDirectory");
-        cy.get("#person-directory-edit").click();
+        openDirectoryListing();
         cy.get("#person-directory-self-opt-out").should("not.exist");
         cy.get("#person-directory-listed").should("not.be.checked").check();
         cy.get("#person-directory-save").click();
@@ -83,27 +95,42 @@ describe("Secretary takes a person out of the directory on their behalf", () => 
         portalDirectoryIds().should("include", ids[BLAIR]);
     });
 
-    it("hides the person's email addresses while they stay listed", () => {
+    it("hides the email, birthday and wedding date when they are unticked", () => {
         cy.setupAdminSession();
         cy.visit(`/people/view/${ids[BLAIR]}`);
         cy.intercept("POST", `**/api/person/${ids[BLAIR]}/directory`).as("saveDirectory");
-        cy.get("#person-directory-edit").click();
-        cy.get("#person-directory-hide-email").check();
+        openDirectoryListing();
+        cy.get("#person-directory-show-email").uncheck();
+        cy.get("#person-directory-show-birthday").uncheck();
+        cy.get("#person-directory-show-wedding").uncheck();
         cy.get("#person-directory-save").click();
-        cy.wait("@saveDirectory").its("request.body").should("deep.eq", { listed: true, hide: { address: false, phone: false, email: true } });
-        cy.get("#person-directory-status").should("have.text", "Listed; hides email");
+        cy.wait("@saveDirectory")
+            .its("request.body")
+            .should("deep.eq", { listed: true, show: { address: true, phone: true, email: false, birthday: false, wedding: false } });
         cy.get("#person-directory-modal").should("not.be.visible");
-        cy.get("#person-directory-edit").click();
-        cy.get("#person-directory-hide-email").should("be.checked").uncheck();
+        cy.get("#person-directory-status").should("have.text", "Listed; hides email, birthday, wedding date");
+        openDirectoryListing();
+        cy.get("#person-directory-show-email").should("not.be.checked").check();
+        cy.get("#person-directory-show-birthday").should("not.be.checked").check();
+        cy.get("#person-directory-show-wedding").should("not.be.checked").check();
         cy.get("#person-directory-save").click();
         cy.wait("@saveDirectory");
         cy.get("#person-directory-status").should("have.text", "Listed");
     });
 
-    it("shows the setting without an Edit button to staff who cannot edit records", () => {
+    it("offers a child's birthday but not the family's wedding date", () => {
+        cy.setupAdminSession();
+        cy.visit(`/people/view/${ids[CASEY]}`);
+        openDirectoryListing();
+        cy.get("#person-directory-show-birthday").should("be.checked");
+        cy.get("#person-directory-show-wedding").should("not.exist");
+        cy.get("#person-directory-wedding-hint").should("not.exist");
+    });
+
+    it("shows no Directory Listing action to staff who cannot edit records", () => {
         cy.setupPersonaSession("notes-only-staff");
         cy.visit(`/people/view/${ids[BLAIR]}`);
-        cy.get("#person-directory-status").should("have.text", "Listed");
+        cy.get("#person-actions-dropdown").click();
         cy.get("#person-directory-edit").should("not.exist");
         cy.get("#person-directory-modal").should("not.exist");
     });

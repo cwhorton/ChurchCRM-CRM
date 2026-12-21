@@ -34,3 +34,10 @@ export const createHousehold = (family, members) =>
 /** Sets a person's directory choice as staff do; the browser keeps its own session. */
 export const setDirectoryChoice = (personId, choice) =>
     inOwnCookieJar(() => cy.makePrivateAdminAPICall("POST", `/api/person/${personId}/directory`, choice, 200));
+
+/** Opens the Directory Listing dialog from the person page's Actions menu. */
+export const openDirectoryListing = () => {
+    cy.get("#person-actions-dropdown").click();
+    cy.get("#person-directory-edit").should("be.visible").and("contain.text", "Directory Listing").click();
+    cy.get("#person-directory-modal").should("be.visible");
+};

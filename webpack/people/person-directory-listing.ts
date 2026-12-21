@@ -2,9 +2,10 @@ import { notifyError, notifySuccess } from "../common/notify";
 import { escapeHtml } from "../utils/escape-html";
 
 /**
- * The person page's Directory row (src/people/views/partials/person-directory-card.php): staff
- * with Edit Records change whether the person is listed, through POST /api/person/{id}/directory.
- * The row shows the saved state; the timeline gets the note on the next load.
+ * The person page's Directory Listing dialog (src/people/views/partials/person-directory-dialog.php),
+ * opened from the Actions menu: staff with Edit Records change whether the person is listed and
+ * which details show, through POST /api/person/{id}/directory. The dialog's status shows the saved
+ * state; the timeline gets the note on the next load.
  */
 
 interface DirectoryAnswer {
@@ -22,11 +23,11 @@ function t(key: string): string {
 }
 
 function requestBody(form: HTMLFormElement): Record<string, unknown> {
-  const checked = (name: string): boolean => form.querySelector<HTMLInputElement>(`[name="${name}"]`)?.checked ?? false;
-  return {
-    listed: checked("listed"),
-    hide: { address: checked("hide-address"), phone: checked("hide-phone"), email: checked("hide-email") },
-  };
+  const show: Record<string, boolean> = {};
+  form.querySelectorAll<HTMLInputElement>('input[name^="show-"]').forEach((input) => {
+    show[input.name.slice("show-".length)] = input.checked;
+  });
+  return { listed: form.querySelector<HTMLInputElement>('[name="listed"]')?.checked ?? false, show };
 }
 
 function showSaved(directory: { listed: boolean; summary: string }): void {
@@ -42,14 +43,14 @@ function showSaved(directory: { listed: boolean; summary: string }): void {
   status.classList.toggle("text-secondary", !directory.listed);
 }
 
-async function save(card: HTMLElement, form: HTMLFormElement): Promise<boolean> {
+async function save(modal: HTMLElement, form: HTMLFormElement): Promise<boolean> {
   const failed = t("The directory setting was not saved.");
   let answer: DirectoryAnswer = {};
   let ok = false;
   try {
-    const response = await fetch(`${window.CRM?.root ?? ""}/api/person/${card.dataset.personId}/directory`, {
+    const response = await fetch(`${window.CRM?.root ?? ""}/api/person/${modal.dataset.personId}/directory`, {
       method: "POST",
-      headers: { "content-type": "application/json", "X-CSRF-Token": card.dataset.csrfToken ?? "" },
+      headers: { "content-type": "application/json", "X-CSRF-Token": modal.dataset.csrfToken ?? "" },
       body: JSON.stringify(requestBody(form)),
     });
     ok = response.ok;
@@ -71,10 +72,9 @@ async function save(card: HTMLElement, form: HTMLFormElement): Promise<boolean> 
 }
 
 export function initDirectoryListing(): void {
-  const card = document.getElementById("person-directory-card");
   const form = document.getElementById("person-directory-form") as HTMLFormElement | null;
   const modal = document.getElementById("person-directory-modal");
-  if (!card || !form || !modal) {
+  if (!form || !modal) {
     return;
   }
   const saveButton = document.getElementById("person-directory-save") as HTMLButtonElement | null;
@@ -98,7 +98,7 @@ export function initDirectoryListing(): void {
     if (saveButton) {
       saveButton.disabled = true;
     }
-    void save(card, form).then((saved) => {
+    void save(modal, form).then((saved) => {
       if (saveButton) {
         saveButton.disabled = false;
       }

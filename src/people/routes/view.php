@@ -359,11 +359,10 @@ $app->get('/view/{personID:[0-9]+}', function (Request $request, Response $respo
         }
     }
 
-    $directoryChoice = DirectoryListingService::choiceOf($person);
-    $directoryListing = [
-        'choice' => $directoryChoice,
-        'summary' => DirectoryListingService::describe($directoryChoice),
-        'selfOptOutDate' => DateTimeUtils::formatDate(DirectoryListingService::selfOptOutDate($person)?->format('Y-m-d')),
+    $directorySelfOptOut = DirectoryListingService::selfOptOutDate($person);
+    $directoryListing = DirectoryListingService::present($person) + [
+        'selfOptOutDate' => $directorySelfOptOut?->format('Y-m-d') ?? '',
+        'selfOptOutDateText' => DateTimeUtils::formatDate($directorySelfOptOut),
         'csrfToken' => $bOkToEdit ? CSRFUtils::generateToken() : null,
     ];
 
