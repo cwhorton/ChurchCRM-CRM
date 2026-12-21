@@ -1,7 +1,7 @@
 // Households for the directory listing specs, made through the API and removed with
-// cy.cleanupFamilies(). A person's directory choice is written directly: no route sets it.
+// cy.cleanupFamilies(), and a person's directory choice, set the way staff set it.
 
-const FILE = "cypress/support/directory-listing.js";
+import { inOwnCookieJar } from "./cookie-jar";
 
 export const MEMBER_CLASSIFICATION = 1;
 export const HEAD = 1;
@@ -31,14 +31,6 @@ export const createHousehold = (family, members) =>
             return cy.wrap(null).then(() => ({ familyId: body.family.id, ids }));
         });
 
-/** Sets a person's directory choice: `listed` and the `hide` flags for address, phone and email. */
-export const setDirectoryChoice = (personId, { listed = true, hide = {} } = {}) =>
-    cy
-        .dbQuery(
-            "UPDATE person_per SET per_DirectoryOptOut = ?, per_DirectoryHideAddress = ?, per_DirectoryHidePhone = ?, per_DirectoryHideEmail = ? WHERE per_ID = ?",
-            [listed ? 0 : 1, hide.address ? 1 : 0, hide.phone ? 1 : 0, hide.email ? 1 : 0, personId],
-            { fixture: FILE },
-        )
-        .then((result) => {
-            expect(result.error).to.be.null;
-        });
+/** Sets a person's directory choice as staff do; the browser keeps its own session. */
+export const setDirectoryChoice = (personId, choice) =>
+    inOwnCookieJar(() => cy.makePrivateAdminAPICall("POST", `/api/person/${personId}/directory`, choice, 200));

@@ -457,6 +457,8 @@ if ($person->isMale()) {
         </div>
         <?php endif; ?>
 
+        <?php include __DIR__ . '/partials/person-directory-card.php'; ?>
+
         <!--
             person-view.js bundle (map, refresh-coordinates, group manager, timeline
             filter, attendance history) — loaded unconditionally. It must NOT be

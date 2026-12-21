@@ -1,0 +1,92 @@
+import { notifyError, notifySuccess } from "../common/notify";
+import { escapeHtml } from "../utils/escape-html";
+
+/**
+ * The person page's Directory row (src/people/views/partials/person-directory-card.php): staff
+ * with Edit Records change whether the person is listed, through POST /api/person/{id}/directory.
+ * The row shows the saved state; the timeline gets the note on the next load.
+ */
+
+interface DirectoryAnswer {
+  message?: string;
+  directory?: { listed: boolean; summary: string };
+  changed?: boolean;
+}
+
+function t(key: string): string {
+  if (typeof i18next === "undefined" || typeof i18next.t !== "function") {
+    return key;
+  }
+  const translated = i18next.t(key);
+  return translated === undefined || translated === "" ? key : translated;
+}
+
+function requestBody(form: HTMLFormElement): Record<string, unknown> {
+  const checked = (name: string): boolean => form.querySelector<HTMLInputElement>(`[name="${name}"]`)?.checked ?? false;
+  return { listed: checked("listed") };
+}
+
+function showSaved(directory: { listed: boolean; summary: string }): void {
+  const status = document.getElementById("person-directory-status");
+  if (!status) {
+    return;
+  }
+  status.textContent = directory.summary;
+  status.dataset.listed = directory.listed ? "1" : "0";
+  status.classList.toggle("bg-green-lt", directory.listed);
+  status.classList.toggle("text-green", directory.listed);
+  status.classList.toggle("bg-secondary-lt", !directory.listed);
+  status.classList.toggle("text-secondary", !directory.listed);
+}
+
+async function save(card: HTMLElement, form: HTMLFormElement): Promise<boolean> {
+  const failed = t("The directory setting was not saved.");
+  let answer: DirectoryAnswer = {};
+  let ok = false;
+  try {
+    const response = await fetch(`${window.CRM?.root ?? ""}/api/person/${card.dataset.personId}/directory`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "X-CSRF-Token": card.dataset.csrfToken ?? "" },
+      body: JSON.stringify(requestBody(form)),
+    });
+    ok = response.ok;
+    answer = await response.json();
+  } catch {
+    // Reported below with the fallback message.
+  }
+  if (!ok || !answer.directory) {
+    notifyError(escapeHtml(answer.message || failed));
+    return false;
+  }
+  showSaved(answer.directory);
+  notifySuccess(
+    escapeHtml(
+      answer.changed ? t("The directory setting has been saved.") : t("Nothing had changed, so nothing was saved."),
+    ),
+  );
+  return true;
+}
+
+export function initDirectoryListing(): void {
+  const card = document.getElementById("person-directory-card");
+  const form = document.getElementById("person-directory-form") as HTMLFormElement | null;
+  const modal = document.getElementById("person-directory-modal");
+  if (!card || !form || !modal) {
+    return;
+  }
+  const saveButton = document.getElementById("person-directory-save") as HTMLButtonElement | null;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (saveButton) {
+      saveButton.disabled = true;
+    }
+    void save(card, form).then((saved) => {
+      if (saveButton) {
+        saveButton.disabled = false;
+      }
+      if (saved) {
+        window.bootstrap.Modal.getOrCreateInstance(modal).hide();
+      }
+    });
+  });
+}

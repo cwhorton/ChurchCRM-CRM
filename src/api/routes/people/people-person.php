@@ -7,6 +7,7 @@ use ChurchCRM\Exceptions\PhotoSizeException;
 use ChurchCRM\Exceptions\PersonDeletionBlockedException;
 use ChurchCRM\model\ChurchCRM\ListOptionQuery;
 use ChurchCRM\model\ChurchCRM\Note;
+use ChurchCRM\Service\DirectoryListingService;
 use ChurchCRM\Service\FamilyStatusService;
 use ChurchCRM\model\ChurchCRM\Person;
 use ChurchCRM\Plugin\Hook\HookManager;
@@ -345,6 +346,53 @@ $app->group('/person/{personId:[0-9]+}', function (RouteCollectorProxy $group): 
 
         return SlimUtils::renderJSON($response, ['success' => true, 'message' => $message]);
     })->add(EditRecordsRoleAuthMiddleware::class);
+
+    /**
+     * @OA\Post(
+     *     path="/person/{personId}/directory",
+     *     operationId="setPersonDirectoryListing",
+     *     summary="Set whether a person is listed in the church directories (EditRecords role required)",
+     *     description="Staff set the person's directory choice on their behalf. It applies to the Member Portal directory and the printed, cart and group directories. A change writes a 'directory' timeline note naming the new state; an unchanged choice writes nothing.",
+     *     tags={"People"},
+     *     security={{"ApiKeyAuth":{}}},
+     *     @OA\Parameter(name="personId", in="path", required=true, @OA\Schema(type="integer", example=42)),
+     *     @OA\RequestBody(required=true, @OA\JsonContent(required={"listed"},
+     *         @OA\Property(property="listed", type="boolean", description="False leaves the person out of every directory")
+     *     )),
+     *     @OA\Response(response=200, description="The saved choice",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="directory", type="object",
+     *                 @OA\Property(property="listed", type="boolean"),
+     *                 @OA\Property(property="summary", type="string", example="Not listed")
+     *             ),
+     *             @OA\Property(property="changed", type="boolean")
+     *         )
+     *     ),
+     *     @OA\Response(response=400, description="An unknown setting, or a value that is not true or false"),
+     *     @OA\Response(response=403, description="EditRecords role required, or an invalid CSRF token"),
+     *     @OA\Response(response=404, description="Person not found")
+     * )
+     */
+    $group->post('/directory', function (Request $request, Response $response): Response {
+        $input = $request->getParsedBody();
+        try {
+            $result = DirectoryListingService::choose(
+                $request->getAttribute('person'),
+                is_array($input) ? $input : [],
+                (int) AuthenticationManager::getCurrentUser()->getId(),
+                gettext('Directory: %s')
+            );
+        } catch (\InvalidArgumentException $e) {
+            return SlimUtils::renderErrorJSON($response, $e->getMessage(), [], 400, null, $request);
+        }
+
+        return SlimUtils::renderJSON($response, [
+            'success' => true,
+            'directory' => $result['choice'] + ['summary' => DirectoryListingService::describe($result['choice'])],
+            'changed' => $result['changed'],
+        ]);
+    })->add(new CSRFMiddleware())->add(new EditRecordsRoleAuthMiddleware());
 
     // Set person role
     $group->post('/role/{roleId:[0-9]+}', 'setPersonRoleAPI')->add(new EditRecordsRoleAuthMiddleware());
