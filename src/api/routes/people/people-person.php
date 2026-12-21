@@ -358,12 +358,17 @@ $app->group('/person/{personId:[0-9]+}', function (RouteCollectorProxy $group): 
      *     @OA\Parameter(name="personId", in="path", required=true, @OA\Schema(type="integer", example=42)),
      *     @OA\RequestBody(required=true, @OA\JsonContent(required={"listed"},
      *         @OA\Property(property="listed", type="boolean", description="False leaves the person out of every directory"),
-     *         @OA\Property(property="show", type="object", description="Details shown while listed (true) or hidden (false); one left out keeps its setting. Only a head of household or spouse may hide the family's wedding date.",
-     *             @OA\Property(property="address", type="boolean"),
-     *             @OA\Property(property="phone", type="boolean"),
+     *         @OA\Property(property="show", type="object", description="Details shown while listed (true) or hidden (false); one left out keeps its setting. A detail the person may not set is refused.",
+     *             @OA\Property(property="familyAddress", type="boolean", description="The family's addresses; head of household only"),
+     *             @OA\Property(property="familyHomePhone", type="boolean", description="The family's home phone; head of household only"),
+     *             @OA\Property(property="address", type="boolean", description="The person's own address, where it differs from the family's"),
+     *             @OA\Property(property="homePhone", type="boolean", description="The person's own home phone, where its digits differ from the family's"),
+     *             @OA\Property(property="cellPhone", type="boolean"),
+     *             @OA\Property(property="workPhone", type="boolean"),
      *             @OA\Property(property="email", type="boolean"),
+     *             @OA\Property(property="workEmail", type="boolean"),
      *             @OA\Property(property="birthday", type="boolean"),
-     *             @OA\Property(property="wedding", type="boolean")
+     *             @OA\Property(property="wedding", type="boolean", description="The family's wedding date; head of household or spouse only")
      *         )
      *     )),
      *     @OA\Response(response=200, description="The saved choice",
@@ -372,13 +377,13 @@ $app->group('/person/{personId:[0-9]+}', function (RouteCollectorProxy $group): 
      *             @OA\Property(property="directory", type="object",
      *                 @OA\Property(property="listed", type="boolean"),
      *                 @OA\Property(property="show", type="object"),
-     *                 @OA\Property(property="summary", type="string", example="Listed; hides address, phone"),
-     *                 @OA\Property(property="weddingApplies", type="boolean", description="Whether the person is a head of household or spouse, who decides about the family's wedding date")
+     *                 @OA\Property(property="summary", type="string", example="Listed; hides work phone, family home phone"),
+     *                 @OA\Property(property="values", type="object", description="The value each detail the person may set holds now; a detail with no value is left out", example={"cellPhone": "(555) 123-4567"})
      *             ),
      *             @OA\Property(property="changed", type="boolean")
      *         )
      *     ),
-     *     @OA\Response(response=400, description="An unknown setting, a value that is not true or false, or the wedding date hidden for someone who is not a head of household or spouse"),
+     *     @OA\Response(response=400, description="An unknown setting, a value that is not true or false, the family's addresses or home phone sent for someone who is not its head of household, or the wedding date for someone who is not a head of household or spouse"),
      *     @OA\Response(response=403, description="EditRecords role required, or an invalid CSRF token"),
      *     @OA\Response(response=404, description="Person not found")
      * )

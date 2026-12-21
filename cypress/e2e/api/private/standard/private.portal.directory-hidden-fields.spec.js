@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-import { CHILD, createHousehold, HEAD, SPOUSE, setDirectoryChoice } from "../../../../support/directory-listing";
+import { CHILD, createHousehold, HEAD, SPOUSE, setDirectoryChoice, setOwnDetails } from "../../../../support/directory-listing";
 
 // Mathew Campbell (2) is a seeded Member who may open the directory.
 const VIEWER = 2;
@@ -25,6 +25,7 @@ const BLAIR = `Blair${suffix}`;
 const CASEY = `Casey${suffix}`;
 const DORIAN = `Dorian${suffix}`;
 const HOME_PHONE = "(555) 010-4400";
+const BLAIR_WORK = "(555) 010-4412";
 
 const asAdmin = (method, url, body) =>
     cy.request({
@@ -63,6 +64,7 @@ describe("Member Portal directory: details people hide", () => {
         ]).then((household) => {
             familyIds.push(household.familyId);
             Object.assign(ids, household.ids);
+            setOwnDetails(household.ids[BLAIR], { workPhone: BLAIR_WORK });
         });
         createHousehold({ name: SINGLE_FAMILY, address1: "3 Birch Lane", city: "Springfield" }, [
             { firstName: DORIAN, lastName: SINGLE_FAMILY, roleId: HEAD, email: `dorian${suffix}@example.com`, cellPhone: "(555) 010-4404" },
@@ -121,33 +123,65 @@ describe("Member Portal directory: details people hide", () => {
         setDirectoryChoice(ids[AVERY], { listed: true, show: { wedding: true } });
     });
 
-    it("hides a person's email addresses and keeps the rest of their entry", () => {
+    it("hides a person's email and keeps the rest of their entry", () => {
         setDirectoryChoice(ids[DORIAN], { listed: true, show: { email: false } });
         entries().then((list) => {
             const dorian = memberOf(list, DORIAN);
             expect(dorian.email).to.eq("");
-            expect(dorian.workEmail).to.eq("");
             expect(dorian.cellPhone).to.eq("(555) 010-4404");
             expect(entryOf(list, DORIAN).address).to.include("3 Birch Lane");
         });
         setDirectoryChoice(ids[DORIAN], { listed: true, show: { email: true } });
     });
 
-    it("hides a spouse's phones and the household home phone, and keeps the others' own phones", () => {
-        setDirectoryChoice(ids[BLAIR], { listed: true, show: { phone: false } });
+    it("hides a spouse's work phone and keeps their cell phone and the family's home phone", () => {
         entries().then((list) => {
-            expect(entryOf(list, AVERY).homePhone).to.eq("");
-            expect(entryOf(list, AVERY).address).to.include("12 Larch Row");
-            expect(memberOf(list, BLAIR).cellPhone).to.eq("");
-            expect(memberOf(list, BLAIR).email).to.eq(`blair${suffix}@example.com`);
-            expect(memberOf(list, AVERY).cellPhone).to.eq("(555) 010-4401");
-            expect(memberOf(list, CASEY).cellPhone).to.eq("(555) 010-4403");
+            expect(memberOf(list, BLAIR).workPhone).to.eq(BLAIR_WORK);
         });
-        setDirectoryChoice(ids[BLAIR], { listed: true, show: { phone: true } });
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { workPhone: false } });
+        entries().then((list) => {
+            expect(memberOf(list, BLAIR).workPhone).to.eq("");
+            expect(memberOf(list, BLAIR).cellPhone).to.eq("(555) 010-4402");
+            expect(memberOf(list, BLAIR).email).to.eq(`blair${suffix}@example.com`);
+            expect(entryOf(list, AVERY).homePhone).to.eq(HOME_PHONE);
+        });
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { workPhone: true } });
     });
 
-    it("keeps the household address out when an adult who left the directory hides it", () => {
-        setDirectoryChoice(ids[AVERY], { listed: false, show: { address: false } });
+    it("hides the family's home phone when the head of household hides it, with a member's copy of it", () => {
+        setOwnDetails(ids[BLAIR], { homePhone: "555.010.4400" });
+        entries().then((list) => {
+            expect(entryOf(list, AVERY).homePhone).to.eq(HOME_PHONE);
+            expect(memberOf(list, BLAIR).homePhone, "the family's number, written another way, shows once").to.eq("");
+        });
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { familyHomePhone: false } });
+        entries().then((list) => {
+            expect(entryOf(list, AVERY).homePhone).to.eq("");
+            expect(memberOf(list, BLAIR).homePhone).to.eq("");
+            expect(memberOf(list, AVERY).cellPhone).to.eq("(555) 010-4401");
+            expect(entryOf(list, AVERY).address).to.include("12 Larch Row");
+        });
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { familyHomePhone: true } });
+    });
+
+    it("keeps a member's own home phone to them", () => {
+        setOwnDetails(ids[BLAIR], { homePhone: "(555) 010-4499" });
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { familyHomePhone: false } });
+        entries().then((list) => {
+            expect(entryOf(list, AVERY).homePhone).to.eq("");
+            expect(memberOf(list, BLAIR).homePhone).to.eq("(555) 010-4499");
+        });
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { homePhone: false } });
+        entries().then((list) => {
+            expect(memberOf(list, BLAIR).homePhone).to.eq("");
+        });
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { homePhone: true } });
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { familyHomePhone: true } });
+        setOwnDetails(ids[BLAIR], { homePhone: "" });
+    });
+
+    it("keeps the family's addresses out when the head of household who left the directory hides them", () => {
+        setDirectoryChoice(ids[AVERY], { listed: false, show: { familyAddress: false } });
         entries().then((list) => {
             const entry = entryOf(list, BLAIR);
             expect(entry.members.map((member) => member.name).join(" ")).to.not.contain(AVERY);
@@ -155,7 +189,7 @@ describe("Member Portal directory: details people hide", () => {
             expect(entry.mailingAddress).to.deep.eq([]);
             expect(entry.homePhone).to.eq(HOME_PHONE);
         });
-        setDirectoryChoice(ids[AVERY], { listed: true, show: { address: true } });
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { familyAddress: true } });
         entries().then((list) => {
             expect(entryOf(list, AVERY).address).to.include("12 Larch Row");
         });

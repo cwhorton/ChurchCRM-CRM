@@ -308,11 +308,9 @@ final class PortalDirectoryService
     {
         $fields = $settings['fields'];
         $family = $person->getFamily();
-        // Their address and home phone may be the household's, so a member who hides the shared one hides it here too.
-        $shows = static fn (string $field): bool => $listing->personShows($person, $field)
-            && ($family === null || $listing->householdShows((int) $family->getId(), $field));
-        $showsAddress = $fields['address'] && $shows('address');
-        $homePhone = $fields['homePhone'] && $shows('phone') ? $person->getResolvedHomePhone() : '';
+        // Their address and home phone may be the family's, which its head of household decides on.
+        $showsAddress = $fields['address'] && $listing->addressShows($person);
+        $homePhone = $fields['homePhone'] && $listing->homePhoneShows($person) ? $person->getResolvedHomePhone() : '';
 
         return [
             'kind' => 'person',
@@ -344,10 +342,10 @@ final class PortalDirectoryService
             static fn (Person $person): string => (string) $person->getFirstName(),
             array_filter($people, static fn (Person $person): bool => self::roleRank($person) < 2)
         );
-        $showsAddress = $fields['address'] && $listing->householdShows((int) $family->getId(), 'address');
+        $showsAddress = $fields['address'] && $listing->familyShows((int) $family->getId(), 'address');
         // The photo may show, and the anniversary names, someone who asked to be left out.
         $sharesItems = $listing->sharesFamilyItems((int) $family->getId());
-        $homePhone = $fields['homePhone'] && $listing->householdShows((int) $family->getId(), 'phone') ? (string) $family->getHomePhone() : '';
+        $homePhone = $fields['homePhone'] && $listing->familyShows((int) $family->getId(), 'homePhone') ? (string) $family->getHomePhone() : '';
 
         return [
             'kind' => 'family',
@@ -361,7 +359,7 @@ final class PortalDirectoryService
             'address' => $showsAddress ? self::lines(Family::formatAddressBlock($family->getPrimaryAddressParts())) : [],
             'mailingAddress' => $showsAddress ? self::mailingAddress($family, $fields) : [],
             'homePhone' => $homePhone,
-            'anniversary' => $sharesItems && $listing->householdShows((int) $family->getId(), 'wedding') ? self::anniversary($family, $settings['anniversary']) : '',
+            'anniversary' => $sharesItems && $listing->weddingShows((int) $family->getId()) ? self::anniversary($family, $settings['anniversary']) : '',
             'members' => array_map(static fn (Person $person): array => self::member($person, $settings, $homePhone, $listing), $people),
         ];
     }
@@ -374,13 +372,8 @@ final class PortalDirectoryService
     private static function member(Person $person, array $settings, string $entryHomePhone, DirectoryListingService $listing): array
     {
         $fields = $settings['fields'];
-        $phones = $listing->personShows($person, 'phone');
-        $emails = $listing->personShows($person, 'email');
-        $personalPhone = $fields['personalPhone'] && $phones ? trim((string) $person->getHomePhone()) : '';
-        $family = $person->getFamily();
-        if ($family !== null && !$listing->householdShows((int) $family->getId(), 'phone') && $personalPhone === trim((string) $family->getHomePhone())) {
-            $personalPhone = '';
-        }
+        // A home phone with the family's digits is the family's, which its head of household decides on.
+        $personalPhone = $fields['personalPhone'] && $listing->homePhoneShows($person) ? trim((string) $person->getHomePhone()) : '';
 
         return [
             'id' => (int) $person->getId(),
@@ -388,11 +381,11 @@ final class PortalDirectoryService
             'initials' => self::initials($person),
             'photoUrl' => $fields['photo'] ? self::photoUrl($person) : '',
             'birthday' => $listing->personShows($person, 'birthday') ? self::birthday($person, $settings['birthday']) : '',
-            'homePhone' => $personalPhone === $entryHomePhone ? '' : $personalPhone,
-            'workPhone' => $fields['workPhone'] && $phones ? trim((string) $person->getWorkPhone()) : '',
-            'cellPhone' => $fields['cellPhone'] && $phones ? trim((string) $person->getCellPhone()) : '',
-            'email' => $fields['email'] && $emails ? trim((string) $person->getEmail()) : '',
-            'workEmail' => $fields['workEmail'] && $emails ? trim((string) $person->getWorkEmail()) : '',
+            'homePhone' => $personalPhone === '' || DirectoryListingService::samePhone($personalPhone, $entryHomePhone) ? '' : $personalPhone,
+            'workPhone' => $fields['workPhone'] && $listing->personShows($person, 'workPhone') ? trim((string) $person->getWorkPhone()) : '',
+            'cellPhone' => $fields['cellPhone'] && $listing->personShows($person, 'cellPhone') ? trim((string) $person->getCellPhone()) : '',
+            'email' => $fields['email'] && $listing->personShows($person, 'email') ? trim((string) $person->getEmail()) : '',
+            'workEmail' => $fields['workEmail'] && $listing->personShows($person, 'workEmail') ? trim((string) $person->getWorkEmail()) : '',
         ];
     }
 

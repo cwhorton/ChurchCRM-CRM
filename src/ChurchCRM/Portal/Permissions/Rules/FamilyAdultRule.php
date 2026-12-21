@@ -143,13 +143,29 @@ final class FamilyAdultRule implements BulkPortalRule
         return array_map(static fn (string $capability): PortalRuleGrant => new PortalRuleGrant($capability, $scope, $label), self::CAPABILITIES);
     }
 
+    /** Whether the family role is one the church treats as head of household (`sDirRoleHead`). */
+    public static function isHeadRole(int $roleId): bool
+    {
+        return in_array($roleId, self::roleIds(['sDirRoleHead']), true);
+    }
+
     /**
      * @return int[]
      */
     private static function headAndSpouseRoleIds(): array
     {
+        return self::roleIds(['sDirRoleHead', 'sDirRoleSpouse']);
+    }
+
+    /**
+     * @param string[] $settings
+     *
+     * @return int[]
+     */
+    private static function roleIds(array $settings): array
+    {
         $ids = [];
-        foreach (['sDirRoleHead', 'sDirRoleSpouse'] as $setting) {
+        foreach ($settings as $setting) {
             foreach (explode(',', (string) SystemConfig::getValue($setting)) as $part) {
                 $part = trim($part);
                 if ($part !== '' && ctype_digit($part)) {

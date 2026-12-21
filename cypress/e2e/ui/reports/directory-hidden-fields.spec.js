@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-import { CHILD, createHousehold, HEAD, SPOUSE, setDirectoryChoice } from "../../../support/directory-listing";
+import { CHILD, createHousehold, HEAD, SPOUSE, setDirectoryChoice, setOwnDetails } from "../../../support/directory-listing";
 import { pdfText } from "../../../support/pdf-text";
 
 const suffix = Cypress._.random(1e5, 1e6);
@@ -35,6 +35,7 @@ const printDirectory = (scope = MEMBERS) =>
                 ["bDirWedding", "1"],
                 ["bDirFamilyPhone", "1"],
                 ["bDirPersonalCell", "1"],
+                ["bDirPersonalWork", "1"],
                 ["bDirPersonalEmail", "1"],
                 ["sDirLayout", "pages"],
                 ["NumCols", "1"],
@@ -58,6 +59,7 @@ describe("Secretary prints the church directory without the details people hide"
         ]).then((household) => {
             familyIds.push(household.familyId);
             Object.assign(ids, household.ids);
+            setOwnDetails(household.ids[BLAIR], { workPhone: "555-010-4412" });
         });
         createHousehold({ name: SINGLE_FAMILY, address1: "3 Birch Lane", city: "Springfield", weddingDate: "1999-09-09" }, [
             { firstName: DORIAN, lastName: SINGLE_FAMILY, roleId: HEAD, email: `dorian${suffix}@example.com`, cellPhone: "555-010-4404" },
@@ -86,27 +88,40 @@ describe("Secretary prints the church directory without the details people hide"
         setDirectoryChoice(ids[DORIAN], { listed: true, show: { email: true } });
     });
 
-    it("leaves out the household phone with the phones of the spouse who hides them", () => {
-        setDirectoryChoice(ids[BLAIR], { listed: true, show: { phone: false } });
+    it("leaves out the work phone of a spouse who hides it, and keeps their cell phone", () => {
+        printDirectory().then((text) => {
+            expect(text).to.contain("010-4412");
+        });
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { workPhone: false } });
+        printDirectory().then((text) => {
+            expect(text).to.not.contain("010-4412");
+            expect(text).to.contain("010-4402");
+            expect(text).to.contain("010-4400");
+        });
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { workPhone: true } });
+    });
+
+    it("leaves out the family's home phone when the head of household hides it", () => {
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { familyHomePhone: false } });
         printDirectory().then((text) => {
             expect(text).to.contain("12 Larch Row");
             expect(text).to.not.contain("010-4400");
-            expect(text).to.not.contain("010-4402");
             expect(text).to.contain("010-4401");
+            expect(text).to.contain("010-4402");
             expect(text).to.contain("010-4403");
         });
-        setDirectoryChoice(ids[BLAIR], { listed: true, show: { phone: true } });
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { familyHomePhone: true } });
     });
 
-    it("leaves out the household address when an adult who left the directory hides it", () => {
-        setDirectoryChoice(ids[AVERY], { listed: false, show: { address: false } });
+    it("leaves out the family's address when the head of household who left the directory hides it", () => {
+        setDirectoryChoice(ids[AVERY], { listed: false, show: { familyAddress: false } });
         printDirectory().then((text) => {
             expect(text).to.contain(BLAIR);
             expect(text).to.not.contain(AVERY);
             expect(text).to.not.contain("12 Larch Row");
             expect(text).to.contain("010-4400");
         });
-        setDirectoryChoice(ids[AVERY], { listed: true, show: { address: true } });
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { familyAddress: true } });
     });
 
     it("prints birthdays and wedding dates until someone hides them", () => {
@@ -149,19 +164,24 @@ describe("Secretary prints the church directory without the details people hide"
         setDirectoryChoice(ids[DORIAN], { listed: true, show: { wedding: true } });
     });
 
-    it("leaves out hidden birthdays and wedding dates in a cart directory too", () => {
+    it("leaves out hidden birthdays, wedding dates, work phones and the family's home phone in a cart directory too", () => {
         setDirectoryChoice(ids[CASEY], { listed: true, show: { birthday: false } });
-        setDirectoryChoice(ids[BLAIR], { listed: true, show: { wedding: false } });
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { wedding: false, workPhone: false } });
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { familyHomePhone: false } });
         cart("DELETE", {});
         cart("POST", { Family: familyIds[0] });
         printDirectory([["cartdir", "M"]]).then((text) => {
             expect(text).to.contain(CASEY);
             expect(text).to.not.contain(BIRTHDAY_CASEY);
             expect(text).to.not.contain(WEDDING_QUILLON);
+            expect(text).to.not.contain("010-4412");
+            expect(text).to.not.contain("010-4400");
             expect(text).to.contain(BIRTHDAY_AVERY);
+            expect(text).to.contain("010-4402");
         });
         cart("DELETE", {});
         setDirectoryChoice(ids[CASEY], { listed: true, show: { birthday: true } });
-        setDirectoryChoice(ids[BLAIR], { listed: true, show: { wedding: true } });
+        setDirectoryChoice(ids[BLAIR], { listed: true, show: { wedding: true, workPhone: true } });
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { familyHomePhone: true } });
     });
 });

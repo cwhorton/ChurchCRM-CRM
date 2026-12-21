@@ -92,32 +92,28 @@ class GroupReportService
         $people = [];
         foreach ($memberships as $membership) {
             $person = $membership->getPerson();
-            $family = $person->getFamily();
-            // Their address and home phone may be the household's, so a member who hides the shared one hides it here too.
-            $shows = static fn (string $field): bool => $listing->personShows($person, $field)
-                && ($family === null || $listing->householdShows((int) $family->getId(), $field));
-            $phones = $listing->personShows($person, 'phone');
-            $emails = $listing->personShows($person, 'email');
+            // Their address and home phone may be the family's, which its head of household decides on.
+            $shows = static fn (string $field): bool => $listing->personShows($person, $field);
             $lines = [];
 
             if (in_array('GroupRole', $fields, true)) {
                 $lines[] = ['label' => gettext('Role'), 'value' => (string) ($roleNames[$membership->getRoleId()] ?? '')];
             }
-            if (in_array('Address', $fields, true) && $shows('address')) {
+            if (in_array('Address', $fields, true) && $listing->addressShows($person)) {
                 $lines = array_merge($lines, self::addressLines($person));
             }
             foreach ([
-                'HomePhone' => [gettext('Phone'), $shows('phone') ? $person->getResolvedHomePhone() : ''],
-                'WorkPhone' => [gettext('Work'), $phones ? $person->getWorkPhone() : ''],
-                'CellPhone' => [gettext('Cell'), $phones ? $person->getCellPhone() : ''],
-                'Email' => [gettext('Email'), $emails ? $person->getEmail() : ''],
-                'OtherEmail' => [gettext('Other Email'), $emails ? $person->getWorkEmail() : ''],
+                'HomePhone' => [gettext('Phone'), $listing->homePhoneShows($person) ? $person->getResolvedHomePhone() : ''],
+                'WorkPhone' => [gettext('Work'), $shows('workPhone') ? $person->getWorkPhone() : ''],
+                'CellPhone' => [gettext('Cell'), $shows('cellPhone') ? $person->getCellPhone() : ''],
+                'Email' => [gettext('Email'), $shows('email') ? $person->getEmail() : ''],
+                'OtherEmail' => [gettext('Other Email'), $shows('workEmail') ? $person->getWorkEmail() : ''],
             ] as $field => [$label, $value]) {
                 if (in_array($field, $fields, true) && (string) $value !== '') {
                     $lines[] = ['label' => $label, 'value' => (string) $value];
                 }
             }
-            if (in_array('Birthday', $fields, true) && $listing->personShows($person, 'birthday') && $person->getFormattedBirthDate()) {
+            if (in_array('Birthday', $fields, true) && $shows('birthday') && $person->getFormattedBirthDate()) {
                 $lines[] = ['label' => gettext('Birthday'), 'value' => (string) $person->getFormattedBirthDate()];
             }
             if (in_array('Gender', $fields, true) && in_array((int) $person->getGender(), [1, 2], true)) {

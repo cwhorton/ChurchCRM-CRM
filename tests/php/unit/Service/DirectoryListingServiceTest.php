@@ -1,7 +1,8 @@
 <?php
 
 /**
- * DirectoryListingService: the choice in words, the request shape, and who decides about the wedding date.
+ * DirectoryListingService: the choice in words, the request shape, who decides about which details,
+ * and when a person's home phone or address is their own.
  */
 
 declare(strict_types=1);
@@ -21,13 +22,19 @@ SystemConfig::init();
 /** A person in an approved family, so the adult rule needs no database. */
 final class DirectoryListingTestPerson extends Person
 {
+    public ?Family $testFamily = null;
+
     public function getFamily(?\Propel\Runtime\Connection\ConnectionInterface $con = null)
     {
-        return (int) $this->getFamId() > 0 ? new Family() : null;
+        if ((int) $this->getFamId() === 0) {
+            return null;
+        }
+
+        return $this->testFamily ??= new Family();
     }
 }
 
-$person = static function (int $familyId, int $roleId, int $birthYear = 0): Person {
+$person = static function (int $familyId, int $roleId, int $birthYear = 0): DirectoryListingTestPerson {
     $person = new DirectoryListingTestPerson();
     $person->setFamId($familyId);
     $person->setFmrId($roleId);
@@ -36,13 +43,13 @@ $person = static function (int $familyId, int $roleId, int $birthYear = 0): Pers
     return $person;
 };
 
-$everything = ['address' => true, 'phone' => true, 'email' => true, 'birthday' => true, 'wedding' => true];
+$everything = array_fill_keys(DirectoryListingService::FIELD_ORDER, true);
 
 Assert::same('Listed', DirectoryListingService::describe(['listed' => true, 'show' => $everything]));
 Assert::same('Not listed', DirectoryListingService::describe(['listed' => false, 'show' => $everything]));
 Assert::same(
-    'Listed; hides phone, birthday, wedding date',
-    DirectoryListingService::describe(['listed' => true, 'show' => ['wedding' => false, 'birthday' => false, 'phone' => false] + $everything]),
+    'Listed; hides family home phone, work phone, birthday, wedding date',
+    DirectoryListingService::describe(['listed' => true, 'show' => ['wedding' => false, 'birthday' => false, 'workPhone' => false, 'familyHomePhone' => false] + $everything]),
     'hidden details are named in field order'
 );
 
@@ -56,6 +63,7 @@ foreach ([
     'show that is a list' => ['listed' => true, 'show' => ['address']],
     'show that is a string' => ['listed' => true, 'show' => 'address'],
     'an unknown field' => ['listed' => true, 'show' => ['photo' => false]],
+    'the old phone field' => ['listed' => true, 'show' => ['phone' => false]],
     'a value that is not a boolean' => ['listed' => true, 'show' => ['birthday' => 'no']],
 ] as $input) {
     Assert::exception(static fn () => DirectoryListingService::validated($input), InvalidArgumentException::class);
@@ -73,3 +81,49 @@ Assert::exception(
     InvalidArgumentException::class,
     'Only a head of household or spouse can hide the wedding date.'
 );
+
+// The family's addresses and home phone are the head of household's to hide.
+Assert::same(
+    ['familyAddress', 'familyHomePhone', 'address', 'homePhone', 'cellPhone', 'workPhone', 'email', 'workEmail', 'birthday', 'wedding'],
+    DirectoryListingService::fieldsFor($person(7, 1)),
+    'a head of household sets every detail'
+);
+Assert::same(
+    ['address', 'homePhone', 'cellPhone', 'workPhone', 'email', 'workEmail', 'birthday', 'wedding'],
+    DirectoryListingService::fieldsFor($person(7, 2, 1980)),
+    'a spouse sets their own details and the wedding date'
+);
+Assert::same(
+    ['address', 'homePhone', 'cellPhone', 'workPhone', 'email', 'workEmail', 'birthday'],
+    DirectoryListingService::fieldsFor($person(7, 3, 2012)),
+    'a child sets their own details only'
+);
+Assert::same(
+    ['address', 'homePhone', 'cellPhone', 'workPhone', 'email', 'workEmail', 'birthday'],
+    DirectoryListingService::fieldsFor($person(0, 1)),
+    'someone without a family has no family details'
+);
+foreach (['familyHomePhone', 'familyAddress'] as $familyField) {
+    Assert::exception(
+        static fn () => DirectoryListingService::choose($person(7, 2, 1980), ['listed' => true, 'show' => [$familyField => false]], 1, '%s'),
+        InvalidArgumentException::class,
+        "Only the head of household can hide the family's addresses and home phone."
+    );
+}
+
+// A home phone is the person's own only when its digits differ from the family's.
+$member = $person(7, 3, 2012);
+$member->testFamily = (new Family())->setHomePhone('(306) 408-4342');
+$member->setHomePhone('(306)-408-4342');
+Assert::same('', DirectoryListingService::ownHomePhone($member), 'the same digits are the family\'s phone');
+$member->setHomePhone('(306) 408-0000');
+Assert::same('(306) 408-0000', DirectoryListingService::ownHomePhone($member), 'other digits are their own');
+$member->setHomePhone('');
+Assert::same('', DirectoryListingService::ownHomePhone($member), 'no phone of their own');
+
+// An address is the person's own only when it differs from the family's.
+$member->testFamily->setAddress1('12 Elm St')->setCity('Springfield')->setState('IL')->setZip('62701');
+$member->setAddress1('12 elm st')->setCity('Springfield')->setState('IL')->setZip('62701');
+Assert::same('', DirectoryListingService::ownAddress($member), 'the family\'s address, whatever the letter case');
+$member->setAddress1('99 Oak Ave');
+Assert::contains('99 Oak Ave', DirectoryListingService::ownAddress($member), 'another address is their own');

@@ -165,7 +165,7 @@ $app->group('/portal', function (RouteCollectorProxy $group) use (
      *                     @OA\Property(property="listed", type="boolean"),
      *                     @OA\Property(property="show", type="object"),
      *                     @OA\Property(property="summary", type="string", example="Listed"),
-     *                     @OA\Property(property="weddingApplies", type="boolean")
+     *                     @OA\Property(property="values", type="object", description="The value each detail the person may set holds now; a detail with no value is left out", example={"cellPhone": "(555) 123-4567"})
      *                 )
      *             )
      *         )
@@ -243,12 +243,17 @@ $app->group('/portal', function (RouteCollectorProxy $group) use (
      *     @OA\RequestBody(required=true,
      *         @OA\JsonContent(required={"listed"},
      *             @OA\Property(property="listed", type="boolean", example=false),
-     *             @OA\Property(property="show", type="object", description="Details shown while listed (true) or hidden (false); one left out keeps its setting. Only a head of household or spouse may hide the family's wedding date.",
-     *                 @OA\Property(property="address", type="boolean"),
-     *                 @OA\Property(property="phone", type="boolean"),
+     *             @OA\Property(property="show", type="object", description="Details shown while listed (true) or hidden (false); one left out keeps its setting. A detail the person may not set is refused.",
+     *                 @OA\Property(property="familyAddress", type="boolean", description="The family's addresses; head of household only"),
+     *                 @OA\Property(property="familyHomePhone", type="boolean", description="The family's home phone; head of household only"),
+     *                 @OA\Property(property="address", type="boolean", description="The person's own address, where it differs from the family's"),
+     *                 @OA\Property(property="homePhone", type="boolean", description="The person's own home phone, where its digits differ from the family's"),
+     *                 @OA\Property(property="cellPhone", type="boolean"),
+     *                 @OA\Property(property="workPhone", type="boolean"),
      *                 @OA\Property(property="email", type="boolean"),
+     *                 @OA\Property(property="workEmail", type="boolean"),
      *                 @OA\Property(property="birthday", type="boolean"),
-     *                 @OA\Property(property="wedding", type="boolean")
+     *                 @OA\Property(property="wedding", type="boolean", description="The family's wedding date; head of household or spouse only")
      *             )
      *         )
      *     ),
@@ -258,13 +263,13 @@ $app->group('/portal', function (RouteCollectorProxy $group) use (
      *             @OA\Property(property="directory", type="object",
      *                 @OA\Property(property="listed", type="boolean"),
      *                 @OA\Property(property="show", type="object"),
-     *                 @OA\Property(property="summary", type="string", example="Listed; hides address, phone"),
-     *                 @OA\Property(property="weddingApplies", type="boolean")
+     *                 @OA\Property(property="summary", type="string", example="Listed; hides work phone, family home phone"),
+     *                 @OA\Property(property="values", type="object", description="The value each detail the person may set holds now; a detail with no value is left out", example={"cellPhone": "(555) 123-4567"})
      *             ),
      *             @OA\Property(property="changed", type="boolean", description="False when the choice was already saved")
      *         )
      *     ),
-     *     @OA\Response(response=400, description="A missing, malformed or unknown setting"),
+     *     @OA\Response(response=400, description="A missing, malformed or unknown setting, or a detail the member may not set: the family's addresses and home phone (head of household only) or the wedding date (head of household or spouse only)"),
      *     @OA\Response(response=403, description="API-key caller, an invalid CSRF token, or Login as Person")
      * )
      */

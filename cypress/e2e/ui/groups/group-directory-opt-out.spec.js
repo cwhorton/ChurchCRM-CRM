@@ -14,7 +14,7 @@ describe("Group leader prints the group directory without the people who opted o
     let groupId;
 
     before(() => {
-        createHousehold({ name: FAMILY }, [
+        createHousehold({ name: FAMILY, homePhone: "555-010-8800" }, [
             { firstName: AVERY, lastName: FAMILY, roleId: HEAD, birthDate: "1975-03-14", email: `avery${suffix}@example.com` },
             { firstName: BLAIR, lastName: FAMILY, roleId: SPOUSE, email: `blair${suffix}@example.com` },
         ]).then((household) => {
@@ -40,7 +40,7 @@ describe("Group leader prints the group directory without the people who opted o
                 url: "/groups/reports/group-directory",
                 form: true,
                 encoding: "binary",
-                body: { GroupID: groupId, GroupRole: "", EmailEnable: "1", BirthdayEnable: "1" },
+                body: { GroupID: groupId, GroupRole: "", EmailEnable: "1", BirthdayEnable: "1", HomePhoneEnable: "1" },
             })
             .then((response) => {
                 expect(response.headers["content-type"]).to.include("application/pdf");
@@ -66,6 +66,16 @@ describe("Group leader prints the group directory without the people who opted o
             expect(text).to.contain(AVERY);
             expect(text).to.contain(`avery${suffix}@example.com`);
             expect(text).to.not.contain("03/14/1975");
+        });
+    });
+
+    it("leaves out the family's home phone when the head of household hides it", () => {
+        cy.setupAdminSession();
+        printGroupDirectory().should("contain", "010-8800");
+        setDirectoryChoice(ids[AVERY], { listed: true, show: { familyHomePhone: false } });
+        printGroupDirectory().then((text) => {
+            expect(text).to.contain(AVERY);
+            expect(text).to.not.contain("010-8800");
         });
     });
 });

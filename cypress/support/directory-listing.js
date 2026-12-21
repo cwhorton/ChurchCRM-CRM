@@ -41,3 +41,23 @@ export const openDirectoryListing = () => {
     cy.get("#person-directory-edit").should("be.visible").and("contain.text", "Directory Listing").click();
     cy.get("#person-directory-modal").should("be.visible");
 };
+
+/**
+ * Saves a member's own details (e.g. `{ workPhone, homePhone }`) the way they do on Profile → Edit,
+ * in their own Member Portal session; the browser keeps its own session.
+ */
+export const setOwnDetails = (personId, details) =>
+    inOwnCookieJar(() => {
+        cy.useMemberSession(personId);
+        return cy.request("/portal/profile/directory").then(({ body: page }) =>
+            cy
+                .request({
+                    method: "POST",
+                    url: "/api/portal/me",
+                    body: details,
+                    headers: { "content-type": "application/json", "X-CSRF-Token": page.match(/name="csrf_token"\s+value="([a-f0-9]+)"/i)[1] },
+                })
+                .its("status")
+                .should("eq", 200),
+        );
+    });
