@@ -15,7 +15,8 @@ use Propel\Runtime\ActiveQuery\Criteria;
 
 /**
  * Church directory: one entry per household (two or more matching members) or per person
- * (everyone else), sorted by name, with only the details the reader switched on.
+ * (everyone else), sorted by name, with only the details the reader switched on. People who
+ * asked to be left out of the directories are never printed.
  *
  * Options:
  *  - classifications  ?int[]  classification ids to include; null for no classification filter (cart directory)
@@ -193,7 +194,7 @@ class DirectoryReportService
             $query->where('Family.DateDeactivated IS NULL');
         }
 
-        return array_values($query->find()->getArrayCopy());
+        return (new DirectoryListingService())->listed($query->find()->getArrayCopy());
     }
 
     /**

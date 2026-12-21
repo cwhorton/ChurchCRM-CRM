@@ -65,6 +65,10 @@
             "kind": "fixture",
             "reason": "A family address that still holds markup, as older releases stored it; every address writer now strips tags."
         },
+        "cypress/support/directory-listing.js": {
+            "kind": "fixture",
+            "reason": "A person's directory choice (#10869), written directly because no route sets it."
+        },
         "cypress/support/people-status-fixtures.js": {
             "kind": "fixture",
             "reason": "Family and person statuses that disagree, written directly because the status routes reconcile them."

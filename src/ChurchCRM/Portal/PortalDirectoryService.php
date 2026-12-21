@@ -8,6 +8,7 @@ use ChurchCRM\model\ChurchCRM\Family;
 use ChurchCRM\model\ChurchCRM\ListOptionQuery;
 use ChurchCRM\model\ChurchCRM\Person;
 use ChurchCRM\model\ChurchCRM\PersonQuery;
+use ChurchCRM\Service\DirectoryListingService;
 use DateTimeImmutable;
 use DateTimeInterface;
 use InvalidArgumentException;
@@ -261,7 +262,8 @@ final class PortalDirectoryService
     }
 
     /**
-     * Living, active, reviewed people in a listed classification, outside deactivated families.
+     * Living, active, reviewed people in a listed classification, outside deactivated families,
+     * who have not asked to be left out.
      *
      * @return Person[]
      */
@@ -286,19 +288,7 @@ final class PortalDirectoryService
             $query->filterByFamId($familyId);
         }
 
-        return self::withRecordPolicy($query->find()->getData());
-    }
-
-    /**
-     * #10524's protected-household record policy applies here once it is merged.
-     *
-     * @param Person[] $people
-     *
-     * @return Person[]
-     */
-    private static function withRecordPolicy(array $people): array
-    {
-        return $people;
+        return (new DirectoryListingService())->listed($query->find()->getData());
     }
 
     /**

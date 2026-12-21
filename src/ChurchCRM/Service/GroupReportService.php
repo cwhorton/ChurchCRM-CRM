@@ -8,12 +8,14 @@ use ChurchCRM\model\ChurchCRM\GroupPropMasterQuery;
 use ChurchCRM\model\ChurchCRM\GroupQuery;
 use ChurchCRM\model\ChurchCRM\ListOptionQuery;
 use ChurchCRM\model\ChurchCRM\Person;
+use ChurchCRM\model\ChurchCRM\Person2group2roleP2g2r;
 use ChurchCRM\model\ChurchCRM\Person2group2roleP2g2rQuery;
 use ChurchCRM\Utils\CustomFieldUtils;
 use Propel\Runtime\ActiveQuery\Criteria;
 
 /**
- * Group directory: the members of one group (optionally one role) with the fields the reader picked.
+ * Group directory: the members of one group (optionally one role) with the fields the reader picked,
+ * leaving out anyone who asked not to be listed in the directories.
  */
 class GroupReportService
 {
@@ -70,7 +72,12 @@ class GroupReportService
         if ($onlyPersonIds !== null) {
             $personQuery->filterById($onlyPersonIds, Criteria::IN);
         }
-        $memberships = $personQuery->endUse()->find();
+        $memberships = $personQuery->endUse()->find()->getData();
+        $listed = [];
+        foreach ((new DirectoryListingService())->listed(array_map(static fn (Person2group2roleP2g2r $membership): Person => $membership->getPerson(), $memberships)) as $person) {
+            $listed[(int) $person->getId()] = true;
+        }
+        $memberships = array_values(array_filter($memberships, static fn (Person2group2roleP2g2r $membership): bool => isset($listed[(int) $membership->getPersonId()])));
 
         $propertyValues = [];
         if ($properties !== []) {

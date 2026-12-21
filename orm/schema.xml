@@ -71,6 +71,10 @@
         <column name="per_ExternalID" phpName="ExternalId" lazyLoad="true" type="VARCHAR" size="50" description="The member number the church uses in its other systems; imports match on it"/>
         <column name="per_Guid" phpName="Guid" lazyLoad="true" mutatorVisibility="protected" type="CHAR" size="36" required="false"/>
         <column name="import_batch_id" phpName="ImportBatchId" lazyLoad="true" type="INTEGER" sqlType="int(10) unsigned"/>
+        <column name="per_DirectoryOptOut" phpName="DirectoryOptOut" lazyLoad="true" type="BOOLEAN" size="1" sqlType="tinyint(1) unsigned" required="true" defaultValue="0" description="True when the person is left out of every church directory"/>
+        <column name="per_DirectoryHideAddress" phpName="DirectoryHideAddress" lazyLoad="true" type="BOOLEAN" size="1" sqlType="tinyint(1) unsigned" required="true" defaultValue="0" description="True when the directories hide the person's address and the household address"/>
+        <column name="per_DirectoryHidePhone" phpName="DirectoryHidePhone" lazyLoad="true" type="BOOLEAN" size="1" sqlType="tinyint(1) unsigned" required="true" defaultValue="0" description="True when the directories hide the person's phones and the household home phone"/>
+        <column name="per_DirectoryHideEmail" phpName="DirectoryHideEmail" lazyLoad="true" type="BOOLEAN" size="1" sqlType="tinyint(1) unsigned" required="true" defaultValue="0" description="True when the directories hide the person's email addresses"/>
         <index name="person_per_import_batch_idx">
             <index-column name="import_batch_id"/>
         </index>
