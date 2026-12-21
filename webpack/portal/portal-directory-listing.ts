@@ -7,7 +7,6 @@ import { genericFailureMessage, getCsrfToken, postPortalJSON, showPortalToast, t
 interface DirectoryChoice {
   listed: boolean;
   show: Record<string, boolean>;
-  summary: string;
 }
 
 function requestBody(form: HTMLFormElement): Record<string, unknown> {
@@ -33,16 +32,6 @@ function followListed(form: HTMLFormElement): void {
   sync();
 }
 
-function showSaved(directory: DirectoryChoice): void {
-  const summary = document.getElementById("portal-directory-summary");
-  const value = summary?.querySelector("strong");
-  if (!summary || !value) {
-    return;
-  }
-  value.textContent = directory.summary;
-  summary.dataset.listed = directory.listed ? "1" : "0";
-}
-
 async function save(form: HTMLFormElement): Promise<void> {
   const result = await postPortalJSON<{ directory?: DirectoryChoice; changed?: boolean }>(
     form.action,
@@ -53,7 +42,6 @@ async function save(form: HTMLFormElement): Promise<void> {
     showPortalToast("danger", genericFailureMessage(result));
     return;
   }
-  showSaved(result.data.directory);
   showPortalToast(
     "success",
     result.data.changed ? t("Your directory choice has been saved.") : t("Nothing had changed, so nothing was saved."),

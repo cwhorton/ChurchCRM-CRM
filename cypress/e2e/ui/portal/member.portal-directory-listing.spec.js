@@ -78,7 +78,8 @@ describe("Member chooses whether they are in the church directory", () => {
         cy.get("#portal-profile-directory-summary").should("contain.text", "Listed");
         chooseInPortal(false);
         cy.get("#portal-toasts").should("contain.text", "Your directory choice has been saved.");
-        cy.get("#portal-directory-summary").should("have.attr", "data-listed", "0").and("contain.text", "Not listed");
+        cy.get("#portal-directory-summary").should("not.exist");
+        cy.get("@saveDirectory").its("response.body.directory.summary").should("eq", "Not listed");
         cy.reload();
         cy.get("#portal-directory-listed").should("not.be.checked");
         // Not listed: the details are grayed out and keep what was chosen.
@@ -100,7 +101,7 @@ describe("Member chooses whether they are in the church directory", () => {
     it("joins the directory again", () => {
         cy.useMemberSession(memberId);
         chooseInPortal(true);
-        cy.get("#portal-directory-summary").should("have.attr", "data-listed", "1");
+        cy.get("@saveDirectory").its("response.body.directory.listed").should("eq", true);
         portalDirectoryIds().should("include", memberId);
     });
 
@@ -131,18 +132,18 @@ describe("Member chooses whether they are in the church directory", () => {
         cy.get('label[for="portal-directory-show-cellPhone"] > span').should("have.text", `Cell: ${AVERY_CELL}`);
         cy.get("#portal-directory-show-familyHomePhone").uncheck();
         cy.get("#portal-directory-save").click();
-        cy.wait("@saveDirectory")
-            .its("request.body")
-            .should("deep.eq", {
+        cy.wait("@saveDirectory").then(({ request, response }) => {
+            expect(request.body).to.deep.eq({
                 listed: true,
                 show: { familyAddress: true, familyHomePhone: false, cellPhone: true, email: true, birthday: true, wedding: true },
             });
-        cy.get("#portal-directory-summary").should("contain.text", "Listed; hides family home phone");
+            expect(response.body.directory.summary).to.eq("Listed; hides family home phone");
+        });
+        cy.get("#portal-toasts").should("contain.text", "Your directory choice has been saved.");
         cy.reload();
         cy.get("#portal-directory-show-familyHomePhone").should("not.be.checked").check();
         cy.get("#portal-directory-save").click();
-        cy.wait("@saveDirectory");
-        cy.get("#portal-directory-summary").should("contain.text", "Listed").and("not.contain.text", "hides");
+        cy.wait("@saveDirectory").its("response.body.directory.summary").should("eq", "Listed");
     });
 
     it("hides their birthday and the family's wedding date as head of household", () => {
@@ -153,14 +154,12 @@ describe("Member chooses whether they are in the church directory", () => {
         cy.get("#portal-directory-show-birthday").uncheck();
         cy.get("#portal-directory-show-wedding").uncheck();
         cy.get("#portal-directory-save").click();
-        cy.wait("@saveDirectory").its("response.statusCode").should("eq", 200);
-        cy.get("#portal-directory-summary").should("contain.text", "Listed; hides birthday, wedding date");
+        cy.wait("@saveDirectory").its("response.body.directory.summary").should("eq", "Listed; hides birthday, wedding date");
         cy.reload();
         cy.get("#portal-directory-show-birthday").should("not.be.checked").check();
         cy.get("#portal-directory-show-wedding").should("not.be.checked").check();
         cy.get("#portal-directory-save").click();
-        cy.wait("@saveDirectory");
-        cy.get("#portal-directory-summary").should("not.contain.text", "hides");
+        cy.wait("@saveDirectory").its("response.body.directory.summary").should("eq", "Listed");
     });
 
     it("offers a child their birthday but not the family's wedding date", () => {
@@ -177,7 +176,7 @@ describe("Member chooses whether they are in the church directory", () => {
         setSetting("bPortalShowDirectory", "0");
         cy.useMemberSession(memberId);
         chooseInPortal(false);
-        cy.get("#portal-directory-summary").should("have.attr", "data-listed", "0");
+        cy.get("@saveDirectory").its("response.body.directory.listed").should("eq", false);
         chooseInPortal(true);
         setSetting("bPortalShowDirectory", "1");
     });
