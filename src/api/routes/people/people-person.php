@@ -357,14 +357,20 @@ $app->group('/person/{personId:[0-9]+}', function (RouteCollectorProxy $group): 
      *     security={{"ApiKeyAuth":{}}},
      *     @OA\Parameter(name="personId", in="path", required=true, @OA\Schema(type="integer", example=42)),
      *     @OA\RequestBody(required=true, @OA\JsonContent(required={"listed"},
-     *         @OA\Property(property="listed", type="boolean", description="False leaves the person out of every directory")
+     *         @OA\Property(property="listed", type="boolean", description="False leaves the person out of every directory"),
+     *         @OA\Property(property="hide", type="object", description="Details to leave out while listed; one left out keeps its setting",
+     *             @OA\Property(property="address", type="boolean"),
+     *             @OA\Property(property="phone", type="boolean"),
+     *             @OA\Property(property="email", type="boolean")
+     *         )
      *     )),
      *     @OA\Response(response=200, description="The saved choice",
      *         @OA\JsonContent(
      *             @OA\Property(property="success", type="boolean", example=true),
      *             @OA\Property(property="directory", type="object",
      *                 @OA\Property(property="listed", type="boolean"),
-     *                 @OA\Property(property="summary", type="string", example="Not listed")
+     *                 @OA\Property(property="hide", type="object"),
+     *                 @OA\Property(property="summary", type="string", example="Listed; hides address, phone")
      *             ),
      *             @OA\Property(property="changed", type="boolean")
      *         )

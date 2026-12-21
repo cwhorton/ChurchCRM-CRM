@@ -90,6 +90,22 @@ describe("Member chooses whether they are in the church directory", () => {
         portalDirectoryIds().should("include", memberId);
     });
 
+    it("hides their phone numbers while staying listed", () => {
+        cy.useMemberSession(memberId);
+        cy.intercept("POST", "**/api/portal/me/directory").as("saveDirectory");
+        cy.visit("/portal/profile/directory");
+        cy.get("#portal-directory-hide-hint").should("contain.text", "household shares");
+        cy.get("#portal-directory-hide-phone").check();
+        cy.get("#portal-directory-save").click();
+        cy.wait("@saveDirectory").its("request.body").should("deep.eq", { listed: true, hide: { address: false, phone: true, email: false } });
+        cy.get("#portal-directory-summary").should("contain.text", "Listed; hides phone");
+        cy.reload();
+        cy.get("#portal-directory-hide-phone").should("be.checked").uncheck();
+        cy.get("#portal-directory-save").click();
+        cy.wait("@saveDirectory");
+        cy.get("#portal-directory-summary").should("contain.text", "Listed").and("not.contain.text", "hides");
+    });
+
     it("keeps the choice while the Member Portal directory is switched off, for the printed directory", () => {
         setSetting("bPortalShowDirectory", "0");
         cy.useMemberSession(memberId);

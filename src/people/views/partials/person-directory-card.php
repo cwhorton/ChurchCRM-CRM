@@ -46,7 +46,17 @@ $directoryListed = $directoryListing['choice']['listed'];
                     <input class="form-check-input" type="checkbox" id="person-directory-listed" name="listed"<?= $directoryListed ? ' checked' : '' ?>>
                     <label class="form-check-label" for="person-directory-listed"><?= gettext('List in the church directory (printed and in the Member Portal)') ?></label>
                 </div>
-                <div class="form-text"><?= gettext('The change is noted on the person\'s timeline.') ?></div>
+                <fieldset class="mt-3">
+                    <legend class="form-label mb-1"><?= gettext('Leave out of the directory') ?></legend>
+                    <?php foreach (['address' => gettext('Address'), 'phone' => gettext('Phone numbers'), 'email' => gettext('Email addresses')] as $directoryField => $directoryLabel) : ?>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="person-directory-hide-<?= $directoryField ?>" name="hide-<?= $directoryField ?>"<?= $directoryListing['choice']['hide'][$directoryField] ? ' checked' : '' ?>>
+                        <label class="form-check-label" for="person-directory-hide-<?= $directoryField ?>"><?= $directoryLabel ?></label>
+                    </div>
+                    <?php endforeach; ?>
+                    <div class="form-text"><?= gettext('Hiding the address or phone also hides the home address and phone the household shares.') ?></div>
+                </fieldset>
+                <div class="form-text mt-3"><?= gettext('The change is noted on the person\'s timeline.') ?></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal"><?= gettext('Cancel') ?></button>

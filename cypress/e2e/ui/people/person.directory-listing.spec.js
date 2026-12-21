@@ -83,6 +83,23 @@ describe("Secretary takes a person out of the directory on their behalf", () => 
         portalDirectoryIds().should("include", ids[BLAIR]);
     });
 
+    it("hides the person's email addresses while they stay listed", () => {
+        cy.setupAdminSession();
+        cy.visit(`/people/view/${ids[BLAIR]}`);
+        cy.intercept("POST", `**/api/person/${ids[BLAIR]}/directory`).as("saveDirectory");
+        cy.get("#person-directory-edit").click();
+        cy.get("#person-directory-hide-email").check();
+        cy.get("#person-directory-save").click();
+        cy.wait("@saveDirectory").its("request.body").should("deep.eq", { listed: true, hide: { address: false, phone: false, email: true } });
+        cy.get("#person-directory-status").should("have.text", "Listed; hides email");
+        cy.get("#person-directory-modal").should("not.be.visible");
+        cy.get("#person-directory-edit").click();
+        cy.get("#person-directory-hide-email").should("be.checked").uncheck();
+        cy.get("#person-directory-save").click();
+        cy.wait("@saveDirectory");
+        cy.get("#person-directory-status").should("have.text", "Listed");
+    });
+
     it("shows the setting without an Edit button to staff who cannot edit records", () => {
         cy.setupPersonaSession("notes-only-staff");
         cy.visit(`/people/view/${ids[BLAIR]}`);

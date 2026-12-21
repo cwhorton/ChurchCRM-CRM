@@ -212,7 +212,8 @@ final class PortalDirectoryService
     private static function entries(): array
     {
         $settings = self::settings();
-        $people = self::listedPeople();
+        $listing = new DirectoryListingService();
+        $people = self::listedPeople($listing);
         if ($settings['fields']['photo']) {
             Person::loadPhotoGuids($people);
         }
@@ -221,7 +222,7 @@ final class PortalDirectoryService
         foreach ($people as $person) {
             $familyId = (int) $person->getFamId();
             if ($familyId === 0) {
-                $entries[] = self::personEntry($person, $settings);
+                $entries[] = self::personEntry($person, $settings, $listing);
             } else {
                 $byFamily[$familyId][] = $person;
             }
@@ -238,8 +239,8 @@ final class PortalDirectoryService
         }
         foreach ($byFamily as $members) {
             $entries[] = count($members) === 1
-                ? self::personEntry($members[0], $settings)
-                : self::familyEntry($members, $settings);
+                ? self::personEntry($members[0], $settings, $listing)
+                : self::familyEntry($members, $settings, $listing);
         }
 
         usort($entries, static fn (array $a, array $b): int => strnatcasecmp($a['sortName'], $b['sortName']) ?: $a['id'] <=> $b['id']);
@@ -252,13 +253,13 @@ final class PortalDirectoryService
     /** Whether the directory shows this person's photo. */
     public static function showsPersonPhoto(int $personId): bool
     {
-        return self::settings()['fields']['photo'] && self::listedPeople(personId: $personId) !== [];
+        return self::settings()['fields']['photo'] && self::listedPeople(new DirectoryListingService(), personId: $personId) !== [];
     }
 
     /** Whether the directory shows this family's photo: only a family entry carries one. */
     public static function showsFamilyPhoto(int $familyId): bool
     {
-        return self::settings()['fields']['photo'] && count(self::listedPeople(familyId: $familyId)) > 1;
+        return self::settings()['fields']['photo'] && count(self::listedPeople(new DirectoryListingService(), familyId: $familyId)) > 1;
     }
 
     /**
@@ -267,7 +268,7 @@ final class PortalDirectoryService
      *
      * @return Person[]
      */
-    private static function listedPeople(?int $personId = null, ?int $familyId = null): array
+    private static function listedPeople(DirectoryListingService $listing, ?int $personId = null, ?int $familyId = null): array
     {
         $listed = self::settings()['listed'];
         if ($listed === []) {
@@ -288,7 +289,7 @@ final class PortalDirectoryService
             $query->filterByFamId($familyId);
         }
 
-        return (new DirectoryListingService())->listed($query->find()->getData());
+        return $listing->listed($query->find()->getData());
     }
 
     /**
@@ -296,11 +297,15 @@ final class PortalDirectoryService
      *
      * @return array<string, mixed>
      */
-    private static function personEntry(Person $person, array $settings): array
+    private static function personEntry(Person $person, array $settings, DirectoryListingService $listing): array
     {
         $fields = $settings['fields'];
         $family = $person->getFamily();
-        $homePhone = $fields['homePhone'] ? $person->getResolvedHomePhone() : '';
+        // Their address and home phone may be the household's, so a member who hides the shared one hides it here too.
+        $shows = static fn (string $field): bool => $listing->personShows($person, $field)
+            && ($family === null || $listing->householdShows((int) $family->getId(), $field));
+        $showsAddress = $fields['address'] && $shows('address');
+        $homePhone = $fields['homePhone'] && $shows('phone') ? $person->getResolvedHomePhone() : '';
 
         return [
             'kind' => 'person',
@@ -309,11 +314,11 @@ final class PortalDirectoryService
             'sortName' => trim($person->getLastName() . ', ' . $person->getFirstName(), ', '),
             'photoUrl' => $fields['photo'] ? self::photoUrl($person) : '',
             'initials' => self::initials($person),
-            'address' => $fields['address'] ? self::lines($person->getResolvedAddress("\n")) : [],
-            'mailingAddress' => self::mailingAddress($family, $fields),
+            'address' => $showsAddress ? self::lines($person->getResolvedAddress("\n")) : [],
+            'mailingAddress' => $showsAddress ? self::mailingAddress($family, $fields) : [],
             'homePhone' => $homePhone,
             'anniversary' => '',
-            'members' => [self::member($person, $settings, $homePhone)],
+            'members' => [self::member($person, $settings, $homePhone, $listing)],
         ];
     }
 
@@ -323,7 +328,7 @@ final class PortalDirectoryService
      *
      * @return array<string, mixed>
      */
-    private static function familyEntry(array $people, array $settings): array
+    private static function familyEntry(array $people, array $settings, DirectoryListingService $listing): array
     {
         $fields = $settings['fields'];
         $family = $people[0]->getFamily();
@@ -332,7 +337,8 @@ final class PortalDirectoryService
             static fn (Person $person): string => (string) $person->getFirstName(),
             array_filter($people, static fn (Person $person): bool => self::roleRank($person) < 2)
         );
-        $homePhone = $fields['homePhone'] ? (string) $family->getHomePhone() : '';
+        $showsAddress = $fields['address'] && $listing->householdShows((int) $family->getId(), 'address');
+        $homePhone = $fields['homePhone'] && $listing->householdShows((int) $family->getId(), 'phone') ? (string) $family->getHomePhone() : '';
 
         return [
             'kind' => 'family',
@@ -343,11 +349,11 @@ final class PortalDirectoryService
             'sortName' => (string) $family->getName(),
             'photoUrl' => $fields['photo'] ? self::photoUrl($family) : '',
             'initials' => mb_strtoupper(mb_substr((string) $family->getName(), 0, 1)),
-            'address' => $fields['address'] ? self::lines(Family::formatAddressBlock($family->getPrimaryAddressParts())) : [],
-            'mailingAddress' => self::mailingAddress($family, $fields),
+            'address' => $showsAddress ? self::lines(Family::formatAddressBlock($family->getPrimaryAddressParts())) : [],
+            'mailingAddress' => $showsAddress ? self::mailingAddress($family, $fields) : [],
             'homePhone' => $homePhone,
             'anniversary' => self::anniversary($family, $settings['anniversary']),
-            'members' => array_map(static fn (Person $person): array => self::member($person, $settings, $homePhone), $people),
+            'members' => array_map(static fn (Person $person): array => self::member($person, $settings, $homePhone, $listing), $people),
         ];
     }
 
@@ -356,10 +362,16 @@ final class PortalDirectoryService
      *
      * @return array<string, mixed>
      */
-    private static function member(Person $person, array $settings, string $entryHomePhone): array
+    private static function member(Person $person, array $settings, string $entryHomePhone, DirectoryListingService $listing): array
     {
         $fields = $settings['fields'];
-        $personalPhone = $fields['personalPhone'] ? trim((string) $person->getHomePhone()) : '';
+        $phones = $listing->personShows($person, 'phone');
+        $emails = $listing->personShows($person, 'email');
+        $personalPhone = $fields['personalPhone'] && $phones ? trim((string) $person->getHomePhone()) : '';
+        $family = $person->getFamily();
+        if ($family !== null && !$listing->householdShows((int) $family->getId(), 'phone') && $personalPhone === trim((string) $family->getHomePhone())) {
+            $personalPhone = '';
+        }
 
         return [
             'id' => (int) $person->getId(),
@@ -368,10 +380,10 @@ final class PortalDirectoryService
             'photoUrl' => $fields['photo'] ? self::photoUrl($person) : '',
             'birthday' => self::birthday($person, $settings['birthday']),
             'homePhone' => $personalPhone === $entryHomePhone ? '' : $personalPhone,
-            'workPhone' => $fields['workPhone'] ? trim((string) $person->getWorkPhone()) : '',
-            'cellPhone' => $fields['cellPhone'] ? trim((string) $person->getCellPhone()) : '',
-            'email' => $fields['email'] ? trim((string) $person->getEmail()) : '',
-            'workEmail' => $fields['workEmail'] ? trim((string) $person->getWorkEmail()) : '',
+            'workPhone' => $fields['workPhone'] && $phones ? trim((string) $person->getWorkPhone()) : '',
+            'cellPhone' => $fields['cellPhone'] && $phones ? trim((string) $person->getCellPhone()) : '',
+            'email' => $fields['email'] && $emails ? trim((string) $person->getEmail()) : '',
+            'workEmail' => $fields['workEmail'] && $emails ? trim((string) $person->getWorkEmail()) : '',
         ];
     }
 

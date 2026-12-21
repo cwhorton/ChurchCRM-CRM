@@ -15,7 +15,7 @@ use Propel\Runtime\ActiveQuery\Criteria;
 
 /**
  * Group directory: the members of one group (optionally one role) with the fields the reader picked,
- * leaving out anyone who asked not to be listed in the directories.
+ * leaving out anyone who asked not to be listed in the directories and the details they hide.
  */
 class GroupReportService
 {
@@ -73,8 +73,9 @@ class GroupReportService
             $personQuery->filterById($onlyPersonIds, Criteria::IN);
         }
         $memberships = $personQuery->endUse()->find()->getData();
+        $listing = new DirectoryListingService();
         $listed = [];
-        foreach ((new DirectoryListingService())->listed(array_map(static fn (Person2group2roleP2g2r $membership): Person => $membership->getPerson(), $memberships)) as $person) {
+        foreach ($listing->listed(array_map(static fn (Person2group2roleP2g2r $membership): Person => $membership->getPerson(), $memberships)) as $person) {
             $listed[(int) $person->getId()] = true;
         }
         $memberships = array_values(array_filter($memberships, static fn (Person2group2roleP2g2r $membership): bool => isset($listed[(int) $membership->getPersonId()])));
@@ -91,20 +92,26 @@ class GroupReportService
         $people = [];
         foreach ($memberships as $membership) {
             $person = $membership->getPerson();
+            $family = $person->getFamily();
+            // Their address and home phone may be the household's, so a member who hides the shared one hides it here too.
+            $shows = static fn (string $field): bool => $listing->personShows($person, $field)
+                && ($family === null || $listing->householdShows((int) $family->getId(), $field));
+            $phones = $listing->personShows($person, 'phone');
+            $emails = $listing->personShows($person, 'email');
             $lines = [];
 
             if (in_array('GroupRole', $fields, true)) {
                 $lines[] = ['label' => gettext('Role'), 'value' => (string) ($roleNames[$membership->getRoleId()] ?? '')];
             }
-            if (in_array('Address', $fields, true)) {
+            if (in_array('Address', $fields, true) && $shows('address')) {
                 $lines = array_merge($lines, self::addressLines($person));
             }
             foreach ([
-                'HomePhone' => [gettext('Phone'), $person->getResolvedHomePhone()],
-                'WorkPhone' => [gettext('Work'), $person->getWorkPhone()],
-                'CellPhone' => [gettext('Cell'), $person->getCellPhone()],
-                'Email' => [gettext('Email'), $person->getEmail()],
-                'OtherEmail' => [gettext('Other Email'), $person->getWorkEmail()],
+                'HomePhone' => [gettext('Phone'), $shows('phone') ? $person->getResolvedHomePhone() : ''],
+                'WorkPhone' => [gettext('Work'), $phones ? $person->getWorkPhone() : ''],
+                'CellPhone' => [gettext('Cell'), $phones ? $person->getCellPhone() : ''],
+                'Email' => [gettext('Email'), $emails ? $person->getEmail() : ''],
+                'OtherEmail' => [gettext('Other Email'), $emails ? $person->getWorkEmail() : ''],
             ] as $field => [$label, $value]) {
                 if (in_array($field, $fields, true) && (string) $value !== '') {
                     $lines[] = ['label' => $label, 'value' => (string) $value];

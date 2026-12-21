@@ -268,14 +268,20 @@ describe("A member's own directory listing API", () => {
     });
 
     it("saves the member's choice and reports it on their profile", () => {
-        savedChoice().should("deep.eq", { listed: true, summary: "Listed" });
+        savedChoice().should("deep.eq", { listed: true, hide: { address: false, phone: false, email: false }, summary: "Listed" });
         choose({ listed: false }).then(({ status, body }) => {
             expect(status).to.eq(200);
-            expect(body).to.deep.eq({ success: true, directory: { listed: false, summary: "Not listed" }, changed: true });
+            expect(body).to.deep.eq({
+                success: true,
+                directory: { listed: false, hide: { address: false, phone: false, email: false }, summary: "Not listed" },
+                changed: true,
+            });
         });
         savedChoice().its("listed").should("eq", false);
         choose({ listed: false }).its("body.changed").should("eq", false);
         choose({ listed: true }).its("body.directory.listed").should("eq", true);
+        choose({ listed: true, hide: { email: true } }).its("body.directory.summary").should("eq", "Listed; hides email");
+        choose({ listed: true, hide: { email: false } }).its("body.directory.summary").should("eq", "Listed");
     });
 
     [

@@ -6,12 +6,16 @@ import { genericFailureMessage, getCsrfToken, postPortalJSON, showPortalToast, t
 
 interface DirectoryChoice {
   listed: boolean;
+  hide: Record<string, boolean>;
   summary: string;
 }
 
 function requestBody(form: HTMLFormElement): Record<string, unknown> {
   const checked = (name: string): boolean => form.querySelector<HTMLInputElement>(`[name="${name}"]`)?.checked ?? false;
-  return { listed: checked("listed") };
+  return {
+    listed: checked("listed"),
+    hide: { address: checked("hide-address"), phone: checked("hide-phone"), email: checked("hide-email") },
+  };
 }
 
 function showSaved(directory: DirectoryChoice): void {

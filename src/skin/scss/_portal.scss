@@ -719,6 +719,17 @@ textarea.portal-input {
     block-size: 1.15rem;
 }
 
+.portal-fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+}
+
+.portal-fieldset legend {
+    padding: 0;
+}
+
 // Family registration --------------------------------------------------------
 // FamilyRegister.js drives the markup; bs-stepper supplies the step behaviour and
 // is recoloured here from the portal tokens.

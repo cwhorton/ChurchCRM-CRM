@@ -5,7 +5,7 @@
   and the Member Portal directory. Saved by webpack/portal/portal-directory-listing.ts
   through POST /api/portal/me/directory.
 
-  Variables: `directory` (listed, summary).
+  Variables: `directory` (listed, hide.address/phone/email, summary).
 #}
 
 {% block content %}
@@ -34,6 +34,17 @@
             </label>
             <p class="portal-field-hint" id="portal-directory-hint">{{ gettext('When you are not listed, your name, photo and contact details are left out of both directories. The church office still has them.') }}</p>
         </div>
+
+        <fieldset class="portal-field portal-fieldset">
+            <legend class="portal-field-label">{{ gettext('Leave these out of the directory') }}</legend>
+            {% for field, label in {address: gettext('My address'), phone: gettext('My phone numbers'), email: gettext('My email addresses')} %}
+            <label class="portal-choice" for="portal-directory-hide-{{ field }}">
+                <input type="checkbox" name="hide-{{ field }}" id="portal-directory-hide-{{ field }}"{% if directory.hide[field] %} checked{% endif %}>
+                <span>{{ label }}</span>
+            </label>
+            {% endfor %}
+            <p class="portal-field-hint" id="portal-directory-hide-hint">{{ gettext('Hiding your address or phone also hides the home address and phone your household shares.') }}</p>
+        </fieldset>
 
         <p class="portal-field-hint" id="portal-directory-summary" data-listed="{{ directory.listed ? '1' : '0' }}">
             {{ gettext('Saved:') }} <strong>{{ directory.summary }}</strong>

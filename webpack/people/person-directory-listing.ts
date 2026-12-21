@@ -23,7 +23,10 @@ function t(key: string): string {
 
 function requestBody(form: HTMLFormElement): Record<string, unknown> {
   const checked = (name: string): boolean => form.querySelector<HTMLInputElement>(`[name="${name}"]`)?.checked ?? false;
-  return { listed: checked("listed") };
+  return {
+    listed: checked("listed"),
+    hide: { address: checked("hide-address"), phone: checked("hide-phone"), email: checked("hide-email") },
+  };
 }
 
 function showSaved(directory: { listed: boolean; summary: string }): void {
@@ -75,6 +78,21 @@ export function initDirectoryListing(): void {
     return;
   }
   const saveButton = document.getElementById("person-directory-save") as HTMLButtonElement | null;
+  // Bootstrap ignores hide() while the dialog is still opening, so a quick save waits for it to open.
+  let opening = false;
+  modal.addEventListener("show.bs.modal", () => {
+    opening = true;
+  });
+  modal.addEventListener("shown.bs.modal", () => {
+    opening = false;
+  });
+  const close = (): void => {
+    if (opening) {
+      modal.addEventListener("shown.bs.modal", close, { once: true });
+      return;
+    }
+    window.bootstrap.Modal.getOrCreateInstance(modal).hide();
+  };
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (saveButton) {
@@ -85,7 +103,7 @@ export function initDirectoryListing(): void {
         saveButton.disabled = false;
       }
       if (saved) {
-        window.bootstrap.Modal.getOrCreateInstance(modal).hide();
+        close();
       }
     });
   });
