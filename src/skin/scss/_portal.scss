@@ -719,6 +719,17 @@ textarea.portal-input {
     block-size: 1.15rem;
 }
 
+.portal-choice-value {
+    color: var(--portal-muted);
+    overflow-wrap: anywhere;
+}
+
+/* A detail while the member is not listed: kept as chosen, shown grayed out. */
+.portal-choice:has(input:disabled) {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .portal-fieldset {
     margin: 0;
     padding: 0;

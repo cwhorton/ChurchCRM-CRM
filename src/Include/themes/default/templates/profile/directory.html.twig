@@ -5,7 +5,8 @@
   and the Member Portal directory. Saved by webpack/portal/portal-directory-listing.ts
   through POST /api/portal/me/directory.
 
-  Variables: `directory` (listed, show.address/phone/email/birthday/wedding, summary, weddingApplies).
+  Variables: `directory` (listed, show, values, summary). One checkbox per detail that holds a
+  value; a detail with no value keeps its stored setting.
 #}
 
 {% block content %}
@@ -35,21 +36,30 @@
             <p class="portal-field-hint" id="portal-directory-hint">{{ gettext('When you are not listed, your name, photo and contact details are left out of both directories. The church office still has them.') }}</p>
         </div>
 
-        {% set fields = {address: gettext('My address'), phone: gettext('My phone numbers'), email: gettext('My email addresses'), birthday: gettext('My birthday')} %}
-        {% if directory.weddingApplies %}
-            {% set fields = fields|merge({wedding: gettext('Our wedding date')}) %}
-        {% endif %}
-        <fieldset class="portal-field portal-fieldset">
+        {% set labels = {
+            familyAddress: gettext("My Family's Addresses"),
+            familyHomePhone: gettext("My Family's Home Phone"),
+            address: gettext('My Address'),
+            homePhone: gettext('Home Phone'),
+            cellPhone: gettext('Cell'),
+            workPhone: gettext('Work Phone'),
+            email: gettext('Email'),
+            workEmail: gettext('Work Email'),
+            birthday: gettext('Birthday'),
+            wedding: gettext('Wedding date')
+        } %}
+        <fieldset class="portal-field portal-fieldset" id="portal-directory-fields">
             <legend class="portal-field-label">{{ gettext('Show in the directory') }}</legend>
-            {% for field, label in fields %}
+            {% for field, value in directory.values %}
             <label class="portal-choice" for="portal-directory-show-{{ field }}">
-                <input type="checkbox" name="show-{{ field }}" id="portal-directory-show-{{ field }}"{% if directory.show[field] %} checked{% endif %}>
-                <span>{{ label }}</span>
+                <input type="checkbox" name="show-{{ field }}" id="portal-directory-show-{{ field }}"{% if directory.show[field] %} checked{% endif %}{% if not directory.listed %} disabled{% endif %}>
+                <span>{{ labels[field] }}: <span class="portal-choice-value">{{ value }}</span></span>
             </label>
+            {% else %}
+            <p class="portal-field-hint" id="portal-directory-no-details">{{ gettext('You have no contact details or dates to show or hide.') }}</p>
             {% endfor %}
-            <p class="portal-field-hint" id="portal-directory-show-hint">{{ gettext('Hiding your address or phone also hides the home address and phone your household shares.') }}</p>
-            {% if directory.weddingApplies %}
-            <p class="portal-field-hint" id="portal-directory-wedding-hint">{{ gettext('Your wedding date is hidden when you or your spouse hide it.') }}</p>
+            {% if directory.values.wedding is defined %}
+            <p class="portal-field-hint" id="portal-directory-wedding-hint">{{ gettext('Either spouse disabling the Wedding date hides it.') }}</p>
             {% endif %}
         </fieldset>
 

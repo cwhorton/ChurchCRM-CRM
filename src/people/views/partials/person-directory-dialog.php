@@ -6,22 +6,26 @@ use ChurchCRM\Utils\InputUtils;
  * The person page's Directory Listing dialog, opened from the Actions menu by staff with Edit
  * Records: whether the person is listed in the church directories and which details show.
  *
- * Variables: $directoryListing (listed, show, summary, weddingApplies, selfOptOutDate,
- * selfOptOutDateText, csrfToken), $iPersonID.
+ * Variables: $directoryListing (listed, show, values, summary, selfOptOutDate, selfOptOutDateText,
+ * csrfToken), $iPersonID. A detail with no value has no checkbox; its stored setting stays.
  * Behaviour: webpack/people/person-directory-listing.ts.
  */
 if ($directoryListing['csrfToken'] === null) {
     return;
 }
-$directoryFields = [
+$directoryLabels = [
+    'familyAddress' => gettext("Family's Addresses"),
+    'familyHomePhone' => gettext("Family's Home Phone"),
     'address' => gettext('Address'),
-    'phone' => gettext('Phone numbers'),
-    'email' => gettext('Email addresses'),
+    'homePhone' => gettext('Home Phone'),
+    'cellPhone' => gettext('Cell'),
+    'workPhone' => gettext('Work Phone'),
+    'email' => gettext('Email'),
+    'workEmail' => gettext('Work Email'),
     'birthday' => gettext('Birthday'),
+    'wedding' => gettext('Wedding date'),
 ];
-if ($directoryListing['weddingApplies']) {
-    $directoryFields['wedding'] = gettext('Wedding date');
-}
+$directoryFieldsDisabled = $directoryListing['listed'] ? '' : ' disabled';
 ?>
 <div class="modal fade" id="person-directory-modal" tabindex="-1" aria-labelledby="person-directory-modal-title" aria-hidden="true"
      data-person-id="<?= (int) $iPersonID ?>"
@@ -51,17 +55,19 @@ if ($directoryListing['weddingApplies']) {
                     <input class="form-check-input" type="checkbox" id="person-directory-listed" name="listed"<?= $directoryListing['listed'] ? ' checked' : '' ?>>
                     <label class="form-check-label" for="person-directory-listed"><?= gettext('List in the church directory (printed and in the Member Portal)') ?></label>
                 </div>
-                <fieldset class="mt-3">
+                <fieldset class="mt-3" id="person-directory-fields">
                     <legend class="form-label mb-1"><?= gettext('Show in the directory') ?></legend>
-                    <?php foreach ($directoryFields as $directoryField => $directoryLabel) : ?>
+                    <?php foreach ($directoryListing['values'] as $directoryField => $directoryValue) : ?>
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="person-directory-show-<?= $directoryField ?>" name="show-<?= $directoryField ?>"<?= $directoryListing['show'][$directoryField] ? ' checked' : '' ?>>
-                        <label class="form-check-label" for="person-directory-show-<?= $directoryField ?>"><?= $directoryLabel ?></label>
+                        <input class="form-check-input" type="checkbox" id="person-directory-show-<?= $directoryField ?>" name="show-<?= $directoryField ?>"<?= $directoryListing['show'][$directoryField] ? ' checked' : '' ?><?= $directoryFieldsDisabled ?>>
+                        <label class="form-check-label" for="person-directory-show-<?= $directoryField ?>"><?= InputUtils::escapeHTML($directoryLabels[$directoryField]) ?>: <span class="text-secondary"><?= InputUtils::escapeHTML($directoryValue) ?></span></label>
                     </div>
                     <?php endforeach; ?>
-                    <div class="form-text"><?= gettext('Hiding the address or phone also hides the home address and phone the household shares.') ?></div>
-                    <?php if ($directoryListing['weddingApplies']) : ?>
-                    <div class="form-text" id="person-directory-wedding-hint"><?= gettext('The wedding date is the family\'s. It is hidden when the head of household or the spouse hides it.') ?></div>
+                    <?php if ($directoryListing['values'] === []) : ?>
+                    <div class="form-text" id="person-directory-no-details"><?= gettext('This person has no contact details or dates to show or hide.') ?></div>
+                    <?php endif; ?>
+                    <?php if (isset($directoryListing['values']['wedding'])) : ?>
+                    <div class="form-text" id="person-directory-wedding-hint"><?= gettext('Either spouse disabling the Wedding date hides it.') ?></div>
                     <?php endif; ?>
                 </fieldset>
                 <div class="form-text mt-3"><?= gettext('The change is noted on the person\'s timeline.') ?></div>

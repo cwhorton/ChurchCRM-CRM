@@ -10,6 +10,11 @@ const FAMILY = `Quillon${suffix}`;
 const AVERY = `Avery${suffix}`;
 const CASEY = `Casey${suffix}`;
 const SETTINGS = ["bPortalShowDirectory", "bAllowLoginAsPerson", "bLoginAsPersonCanWrite"];
+const HOME_PHONE = "(555) 010-7700";
+const AVERY_CELL = "(555) 010-7701";
+const WEDDING_HINT = "Either spouse disabling the Wedding date hides it.";
+const showBoxes = () => cy.get('#portal-directory-fields input[name^="show-"]');
+const boxNames = () => showBoxes().then((boxes) => [...boxes].map((box) => box.name));
 
 const setSetting = (name, value) => inOwnCookieJar(() => cy.makePrivateAdminAPICall("POST", `/admin/api/system/config/${name}`, { value }, 200));
 
@@ -50,8 +55,8 @@ describe("Member chooses whether they are in the church directory", () => {
         });
         inOwnCookieJar(() => cy.makePrivateAdminAPICall("POST", "/admin/api/member-portal/directory", { listed: [1], viewers: [1], browse: true }, 200));
         setSetting("bPortalShowDirectory", "1");
-        createHousehold({ name: FAMILY }, [
-            { firstName: AVERY, lastName: FAMILY, roleId: HEAD, email: `avery${suffix}@example.com` },
+        createHousehold({ name: FAMILY, address1: "12 Larch Row", city: "Springfield", homePhone: HOME_PHONE, weddingDate: "2001-06-16" }, [
+            { firstName: AVERY, lastName: FAMILY, roleId: HEAD, birthDate: "1975-03-14", email: `avery${suffix}@example.com`, cellPhone: AVERY_CELL },
             { firstName: CASEY, lastName: FAMILY, roleId: CHILD, birthDate: "2012-05-06", email: `casey${suffix}@example.com` },
         ]).then((household) => {
             familyIds.push(household.familyId);
@@ -76,6 +81,8 @@ describe("Member chooses whether they are in the church directory", () => {
         cy.get("#portal-directory-summary").should("have.attr", "data-listed", "0").and("contain.text", "Not listed");
         cy.reload();
         cy.get("#portal-directory-listed").should("not.be.checked");
+        // Not listed: the details are grayed out and keep what was chosen.
+        showBoxes().should("be.disabled").and("be.checked");
 
         portalDirectoryIds().should("not.include", memberId);
 
@@ -97,21 +104,42 @@ describe("Member chooses whether they are in the church directory", () => {
         portalDirectoryIds().should("include", memberId);
     });
 
-    it("shows every detail until they untick one, and hides their phone numbers while staying listed", () => {
+    it("grays out the details while they are not listed, and keeps what they ticked", () => {
+        cy.useMemberSession(memberId);
+        cy.visit("/portal/profile/directory");
+        showBoxes().should("be.enabled");
+        cy.get("#portal-directory-show-cellPhone").uncheck();
+        cy.get("#portal-directory-listed").uncheck();
+        showBoxes().should("be.disabled");
+        cy.get("#portal-directory-show-cellPhone").should("not.be.checked");
+        cy.get("#portal-directory-show-email").should("be.checked");
+        cy.get("#portal-directory-listed").check();
+        showBoxes().should("be.enabled");
+        cy.get("#portal-directory-show-cellPhone").should("not.be.checked");
+    });
+
+    it("lists each detail with its value, and lets the head of household hide the family's home phone", () => {
         cy.useMemberSession(memberId);
         cy.intercept("POST", "**/api/portal/me/directory").as("saveDirectory");
         cy.visit("/portal/profile/directory");
         cy.get("legend").should("contain.text", "Show in the directory");
-        cy.get("#portal-directory-show-hint").should("contain.text", "household shares");
-        ["address", "phone", "email", "birthday", "wedding"].forEach((field) => cy.get(`#portal-directory-show-${field}`).should("be.checked"));
-        cy.get("#portal-directory-show-phone").uncheck();
+        cy.get("#portal-directory-show-hint").should("not.exist");
+        boxNames().should("deep.eq", ["show-familyAddress", "show-familyHomePhone", "show-cellPhone", "show-email", "show-birthday", "show-wedding"]);
+        showBoxes().should("be.checked");
+        cy.get('label[for="portal-directory-show-familyAddress"] > span').should("have.text", "My Family's Addresses: 12 Larch Row, Springfield");
+        cy.get('label[for="portal-directory-show-familyHomePhone"] > span').should("have.text", `My Family's Home Phone: ${HOME_PHONE}`);
+        cy.get('label[for="portal-directory-show-cellPhone"] > span').should("have.text", `Cell: ${AVERY_CELL}`);
+        cy.get("#portal-directory-show-familyHomePhone").uncheck();
         cy.get("#portal-directory-save").click();
         cy.wait("@saveDirectory")
             .its("request.body")
-            .should("deep.eq", { listed: true, show: { address: true, phone: false, email: true, birthday: true, wedding: true } });
-        cy.get("#portal-directory-summary").should("contain.text", "Listed; hides phone");
+            .should("deep.eq", {
+                listed: true,
+                show: { familyAddress: true, familyHomePhone: false, cellPhone: true, email: true, birthday: true, wedding: true },
+            });
+        cy.get("#portal-directory-summary").should("contain.text", "Listed; hides family home phone");
         cy.reload();
-        cy.get("#portal-directory-show-phone").should("not.be.checked").check();
+        cy.get("#portal-directory-show-familyHomePhone").should("not.be.checked").check();
         cy.get("#portal-directory-save").click();
         cy.wait("@saveDirectory");
         cy.get("#portal-directory-summary").should("contain.text", "Listed").and("not.contain.text", "hides");
@@ -121,7 +149,7 @@ describe("Member chooses whether they are in the church directory", () => {
         cy.useMemberSession(memberId);
         cy.intercept("POST", "**/api/portal/me/directory").as("saveDirectory");
         cy.visit("/portal/profile/directory");
-        cy.get("#portal-directory-wedding-hint").should("contain.text", "spouse");
+        cy.get("#portal-directory-wedding-hint").should("have.text", WEDDING_HINT);
         cy.get("#portal-directory-show-birthday").uncheck();
         cy.get("#portal-directory-show-wedding").uncheck();
         cy.get("#portal-directory-save").click();
@@ -138,6 +166,8 @@ describe("Member chooses whether they are in the church directory", () => {
     it("offers a child their birthday but not the family's wedding date", () => {
         cy.useMemberSession(childId);
         cy.visit("/portal/profile/directory");
+        boxNames().should("deep.eq", ["show-email", "show-birthday"]);
+        cy.get('label[for="portal-directory-show-email"] > span').should("have.text", `Email: casey${suffix}@example.com`);
         cy.get("#portal-directory-show-birthday").should("be.checked");
         cy.get("#portal-directory-show-wedding").should("not.exist");
         cy.get("#portal-directory-wedding-hint").should("not.exist");

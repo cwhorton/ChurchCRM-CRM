@@ -30,6 +30,21 @@ function requestBody(form: HTMLFormElement): Record<string, unknown> {
   return { listed: form.querySelector<HTMLInputElement>('[name="listed"]')?.checked ?? false, show };
 }
 
+/**
+ * The details gray out while the person is not listed and come back when they are; their checked
+ * state stays, so listing again restores what was chosen.
+ */
+function followListed(form: HTMLFormElement): void {
+  const listed = form.querySelector<HTMLInputElement>('[name="listed"]');
+  const sync = (): void => {
+    form.querySelectorAll<HTMLInputElement>('input[name^="show-"]').forEach((input) => {
+      input.disabled = !(listed?.checked ?? false);
+    });
+  };
+  listed?.addEventListener("change", sync);
+  sync();
+}
+
 function showSaved(directory: { listed: boolean; summary: string }): void {
   const status = document.getElementById("person-directory-status");
   if (!status) {
@@ -77,6 +92,7 @@ export function initDirectoryListing(): void {
   if (!form || !modal) {
     return;
   }
+  followListed(form);
   const saveButton = document.getElementById("person-directory-save") as HTMLButtonElement | null;
   // Bootstrap ignores hide() while the dialog is still opening, so a quick save waits for it to open.
   let opening = false;
